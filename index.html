@@ -511,16 +511,17 @@ function audio(){
   const pk=AC.createBiquadFilter();pk.type='peaking';pk.frequency.value=3000;pk.Q.value=1;pk.gain.value=3;
   const cp=AC.createDynamicsCompressor();cp.threshold.value=-26;cp.knee.value=10;cp.ratio.value=3.5;cp.attack.value=.005;cp.release.value=.2;
   const mk=AC.createGain();mk.gain.value=1.7;
-  hp.connect(pk);pk.connect(cp);cp.connect(mk);enhIn=hp;enhOut=mk;nrIn=AC.createGain();
+  hp.connect(pk);pk.connect(cp);cp.connect(mk);enhIn=hp;enhOut=mk;nrIn=AC.createGain();silent=AC.createGain();silent.gain.value=0;silent.connect(AC.destination);
   gEnv=AC.createGain();gEnv.gain.value=0;
   gEnv.connect(AC.destination);
   route();
 }
 function route(){if(!AC)return;try{src.disconnect()}catch(e){}try{enhOut.disconnect()}catch(e){}try{nrIn.disconnect()}catch(e){}
   const inp=S.opts.enh?enhIn:gEnv;if(S.opts.enh)enhOut.connect(gEnv);
-  if(S.opts.nr&&S.nab)nrIn.connect(inp);else src.connect(inp)}
+  // Chrome zaustavi video ako njegov zvuk nije spojen, pa original ostaje spojen preko utišanog čvora
+  if(S.opts.nr&&S.nab){nrIn.connect(inp);src.connect(silent)}else src.connect(inp)}
 // očišćeni zvuk u pregledu svira iz međuspremnika, poravnat s videom na svakom pokretanju i rezu
-let nrSrc=null,nrIn=null;
+let nrSrc=null,nrIn=null,silent=null;
 function nrStart(t){nrStop();if(!AC||!S.opts.nr||!S.nab)return;nrSrc=AC.createBufferSource();nrSrc.buffer=S.nab;nrSrc.connect(nrIn);nrSrc.start(0,Math.max(0,t))}
 function nrStop(){if(nrSrc){try{nrSrc.stop()}catch(e){}try{nrSrc.disconnect()}catch(e){}nrSrc=null}}
 // uklanjanje buke (RNNoise): radi u pozadini, u 2–3 dretve, na 48 kHz mono
