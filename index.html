@@ -191,7 +191,7 @@ header h1 b{color:var(--acc)}
   <div class="f"><p class="lbl">Germanijak logo u videu</p><select id="cLogo"><option value="below">Ispod titlova</option><option value="above">Iznad titlova</option><option value="off">Bez loga</option></select></div>
   <div class="f"><p class="lbl">Veličina izvezenog videa</p><select id="cQ"><option value="src">Kao ubačeni video (preporučeno)</option><option value="hi">Visoka kvaliteta 1080p (veća datoteka)</option></select></div>
   <details class="f"><summary class="note" style="cursor:pointer">Napredno (modeli)</summary>
-    <div class="row" style="margin-top:8px"><div><p class="lbl">Model za transkripciju</p><input id="cModel" value="gemini-transcribe-1"></div><div><p class="lbl">Model za tekst i prijevod</p><input id="cFlash" value="gemini-flash-latest"></div></div>
+    <div class="row" style="margin-top:8px"><div><p class="lbl">Model za transkripciju</p><input id="cModel" value="gemini-transcribe-1"></div><div><p class="lbl">Model za tekst i prijevod</p><input id="cFlash" value="gemini-3.5-flash-lite"></div></div>
   </details>
   <div class="acts"><button id="cX">Odustani</button><button id="cOk" class="pri">Spremi</button></div>
 </div></div>
@@ -249,14 +249,15 @@ const fmt=t=>{t=Math.max(0,t||0);const m=Math.floor(t/60),s=Math.floor(t%60);ret
 const COLORS=['#ff7a1a','#3b82f6','#22c55e','#e879f9','#facc15','#14b8a6','#f87171','#a78bfa'];
 
 // ---------- postavke ----------
-let cfg={key:'',dict:'',acc:'#ffd400',capS:'up',logoPos:'below',q:'src',model:'gemini-transcribe-1',flash:'gemini-flash-latest'};
+let cfg={key:'',dict:'',acc:'#ffd400',capS:'up',logoPos:'below',q:'src',model:'gemini-transcribe-1',flash:'gemini-3.5-flash-lite'};
 try{Object.assign(cfg,JSON.parse(localStorage.getItem('izjave:cfg')||'{}'))}catch(e){}
+if(/^gemini-(flash-latest|2\.5-flash)$/.test(cfg.flash))cfg.flash='gemini-3.5-flash-lite';
 const saveCfg=()=>{try{localStorage.setItem('izjave:cfg',JSON.stringify(cfg))}catch(e){}};
 function toast(m,ms=2600){const t=$('toast');t.textContent=m;t.classList.remove('hide');clearTimeout(toast.h);toast.h=setTimeout(()=>t.classList.add('hide'),ms)}
 const open=id=>$(id).classList.remove('hide'),close=id=>$(id).classList.add('hide');
 $('bSet').onclick=()=>{$('cKey').value=cfg.key;$('cDict').value=cfg.dict;$('cAcc').value=cfg.acc;$('cCapS').value=cfg.capS;$('cLogo').value=cfg.logoPos;$('cQ').value=cfg.q;$('cModel').value=cfg.model;$('cFlash').value=cfg.flash;open('ovSet')};
 $('cX').onclick=()=>close('ovSet');
-$('cOk').onclick=()=>{cfg.key=$('cKey').value.trim();cfg.dict=$('cDict').value;cfg.acc=$('cAcc').value;cfg.capS=$('cCapS').value;cfg.logoPos=$('cLogo').value;cfg.q=$('cQ').value;sizeCanvas();cfg.model=$('cModel').value.trim()||'gemini-transcribe-1';cfg.flash=$('cFlash').value.trim()||'gemini-flash-latest';saveCfg();close('ovSet');$('keyWarn').classList.toggle('hide',!!cfg.key);draw();toast('Spremljeno')};
+$('cOk').onclick=()=>{cfg.key=$('cKey').value.trim();cfg.dict=$('cDict').value;cfg.acc=$('cAcc').value;cfg.capS=$('cCapS').value;cfg.logoPos=$('cLogo').value;cfg.q=$('cQ').value;sizeCanvas();cfg.model=$('cModel').value.trim()||'gemini-transcribe-1';cfg.flash=$('cFlash').value.trim()||'gemini-3.5-flash-lite';saveCfg();close('ovSet');$('keyWarn').classList.toggle('hide',!!cfg.key);draw();toast('Spremljeno')};
 $('keyWarn').classList.toggle('hide',!!cfg.key);
 
 // ---------- stanje ----------
@@ -355,15 +356,20 @@ async function transcribe(gf){
   throw last||Error('Transkripcija nije uspjela.');
 }
 async function flash(prompt){
-  const models=[...new Set([cfg.flash,'gemini-flash-latest','gemini-2.5-flash'])];let last;
+  const models=[...new Set([cfg.flash,'gemini-3.5-flash-lite','gemini-3.8-flash','gemini-flash-latest'])].filter(Boolean);const errs=[];
+  const parse=t=>JSON.parse(String(t).replace(/^\s*```(json)?/,'').replace(/```\s*$/,'').trim());
   for(const m of models){
     try{const r=await fetch(API+'/models/'+m+':generateContent',{method:'POST',headers:H(),body:JSON.stringify({contents:[{role:'user',parts:[{text:prompt}]}],generationConfig:{responseMimeType:'application/json',temperature:.7}})});
-      if(!r.ok)throw await apiErr(r);const j=await r.json();const t=(j.candidates?.[0]?.content?.parts||[]).map(p=>p.text||'').join('');return JSON.parse(t.replace(/^```json|```$/g,'').trim())}
-    catch(e){last=e;if(e.status===401||e.status===403||e.status===429)throw e}
+      if(!r.ok)throw await apiErr(r);const j=await r.json();const t=(j.candidates?.[0]?.content?.parts||[]).map(p=>p.text||'').join('');
+      if(cfg.flash!==m){cfg.flash=m;saveCfg()}return parse(t)}
+    catch(e){errs.push(e);if(e.status===401||e.status===403||e.status===429)throw e}
+    try{const j=await interact({model:m,input:[{type:'text',text:prompt+'\n\nOdgovori isključivo valjanim JSON-om.'}]});
+      const t=j.output_text||collectText(j);if(t){if(cfg.flash!==m){cfg.flash=m;saveCfg()}return parse(t)}}
+    catch(e){errs.push(e)}
   }
-  throw last;
+  throw errs.find(e=>e.status&&e.status!==404)||errs[0]||Error('Nijedan model nije odgovorio.');
 }
-
+function collectText(o){let s='';(function w(x){if(!x||typeof x!=='object')return;if(Array.isArray(x))return x.forEach(w);if(x.type==='text'&&typeof x.text==='string')s+=x.text;for(const k in x)if(x[k]&&typeof x[k]==='object')w(x[k])})(o);return s}
 // ---------- riječi, govornici, rječnik ----------
 function setWords(ws){
   ws.sort((a,b)=>a.s-b.s);
