@@ -732,12 +732,34 @@ $('bExp').onclick=async()=>{
   chunks=[];const srcB=S.file&&S.dur?S.file.size*8/S.dur:4e6,vb=cfg.q==='hi'?6e6:Math.max(9e5,Math.min(6e6,srcB*1.1-128000));
   rec=new MediaRecorder(st,mime?{mimeType:mime,videoBitsPerSecond:Math.round(vb),audioBitsPerSecond:128000}:{});
   rec.ondataavailable=e=>{if(e.data&&e.data.size)chunks.push(e.data)};
-  rec.onstop=()=>{expBlob=new Blob(chunks,{type:(rec.mimeType||mime||'video/mp4').split(';')[0]});showExport()};
+  rec.onstop=async()=>{const raw=new Blob(chunks,{type:(rec.mimeType||mime||'video/mp4').split(';')[0]});expBlob=await fixMp4(raw,vb);showExport()};
   P.exp=true;P.on=true;P.cut=0;P.ts=0;
   await seekTo(R[0].s);enterSeg(0);draw();rec.start(1000);
   try{await V.play()}catch(e){toast('Izvoz nije krenuo: '+e.message);P.exp=false;P.on=false;return}
   requestAnimationFrame(tick);
 };
+// pretvara snimku preglednika (fragmentirani MP4/WebM, ponekad VP9) u standardni MP4 s H.264 i AAC
+async function fixMp4(raw,vb){
+  $('xT').textContent='Pretvaram u standardni MP4…';$('xB').style.width='0';
+  try{
+    const MB=await import('https://cdn.jsdelivr.net/npm/mediabunny@1.66.5/dist/bundles/mediabunny.min.mjs');
+    const run=async(v,a)=>{
+      const input=new MB.Input({source:new MB.BlobSource(raw),formats:MB.ALL_FORMATS});
+      const target=new MB.BufferTarget();
+      const output=new MB.Output({format:new MB.Mp4OutputFormat({fastStart:'in-memory'}),target});
+      const conv=await MB.Conversion.init({input,output,video:v,audio:a,showWarnings:false});
+      if(!conv.isValid)return null;
+      conv.onProgress=p=>{$('xB').style.width=(p*100)+'%';$('xT').textContent='Pretvaram u standardni MP4… '+Math.round(p*100)+'%'};
+      await conv.execute();
+      return new Blob([target.buffer],{type:'video/mp4'});
+    };
+    const avc=await MB.canEncodeVideo('avc').catch(()=>false),aac=await MB.canEncodeAudio('aac').catch(()=>false);
+    let out=null;
+    if(avc)out=await run({codec:'avc',bitrate:Math.round(vb)},aac?{codec:'aac',bitrate:128000}:{}).catch(e=>{console.warn(e);return null});
+    if(!out)out=await run({},{}).catch(e=>{console.warn(e);return null});
+    return out||raw;
+  }catch(e){console.warn('fixMp4',e);return raw}
+}
 function finishExport(){setTimeout(()=>{try{rec.stop()}catch(e){}},250)}
 function endExportAudio(){P.exp=false;try{gEnv.disconnect()}catch(e){}gEnv.connect(AC.destination)}
 function showExport(){
@@ -745,7 +767,7 @@ function showExport(){
   const ext=/mp4/.test(expBlob.type)?'mp4':'webm',d=new Date(),name='izjava-'+d.getFullYear()+String(d.getMonth()+1).padStart(2,'0')+String(d.getDate()).padStart(2,'0')+'-'+String(d.getHours()).padStart(2,'0')+String(d.getMinutes()).padStart(2,'0')+'.'+ext;
   const url=URL.createObjectURL(expBlob);$('expV').src=url;$('xDl').href=url;$('xDl').download=name;
   $('xTitle').textContent='Video je spreman';$('xRun').classList.add('hide');$('xDone').classList.remove('hide');
-  $('xInfo').textContent=fmt(TOT)+' · '+C.width+'×'+C.height+' · '+(expBlob.size/1048576).toFixed(1)+' MB'+(ext==='webm'?' · WebM: za Instagram ga možda treba pretvoriti u MP4':'');
+  $('xInfo').textContent=fmt(TOT)+' · '+C.width+'×'+C.height+' · '+(expBlob.size/1048576).toFixed(1)+' MB'+(ext==='webm'?' · WebM: pretvorba u MP4 nije uspjela u ovom pregledniku':'');
   $('xShare').onclick=async()=>{const f=new File([expBlob],name,{type:expBlob.type});if(navigator.canShare&&navigator.canShare({files:[f]})){try{await navigator.share({files:[f]})}catch(e){}}else toast('Dijeljenje nije podržano – koristi Preuzmi')};
 }
 $('xX').onclick=()=>{if(P.exp){P.on=false;V.pause();try{rec.onstop=null;rec.stop()}catch(e){}endExportAudio();gainTo(0,.01)}close('ovExp');setIcon()};
