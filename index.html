@@ -755,7 +755,7 @@ async function fixMp4(raw,vb){
     };
     const avc=await MB.canEncodeVideo('avc').catch(()=>false),aac=await MB.canEncodeAudio('aac').catch(()=>false);
     let out=null;
-    if(avc)out=await run({codec:'avc',bitrate:Math.round(vb)},aac?{codec:'aac',bitrate:128000}:{}).catch(e=>{console.warn(e);return null});
+    if(avc)out=await run({codec:'avc',bitrate:Math.round(vb),frameRate:30},aac?{codec:'aac',bitrate:128000}:{}).catch(e=>{console.warn(e);return null});
     if(!out)out=await run({},{}).catch(e=>{console.warn(e);return null});
     return out||raw;
   }catch(e){console.warn('fixMp4',e);return raw}
