@@ -104,6 +104,7 @@ header h1 b{color:var(--acc)}
       <button id="oEnh" class="on">Poboljšaj zvuk</button>
       <button id="oCap" class="on">Titlovi</button>
       <select id="oFmt" aria-label="Format"><option value="9x16">9:16 Reels / TikTok</option><option value="4x5">4:5 objava</option><option value="1x1">1:1</option><option value="16x9">16:9 portal</option><option value="orig">Original</option></select>
+      <select id="oGrad" aria-label="Tamniji donji dio"><option value="black">Donji dio: crni</option><option value="gold">Donji dio: zagasito žuti</option><option value="off">Donji dio: bez</option></select>
       <select id="oCapL" class="hide" aria-label="Jezik titlova"><option value="orig">Titlovi: original</option><option value="hr">Titlovi: hrvatski</option></select>
     </div>
     <div id="grip" role="separator" aria-label="Povuci za veličinu videa i transkripta" title="Povuci gore ili dolje"><i></i></div>
@@ -261,7 +262,7 @@ $('cOk').onclick=()=>{cfg.key=$('cKey').value.trim();cfg.dict=$('cDict').value;c
 $('keyWarn').classList.toggle('hide',!!cfg.key);
 
 // ---------- stanje ----------
-const S={file:null,words:[],spk:{},lang:'hr-HR',tr:null,opts:{tr:'zoom',sil:true,enh:true,cap:true,fmt:'9x16',capL:'orig'},sel:null};
+const S={file:null,words:[],spk:{},lang:'hr-HR',tr:null,opts:{tr:'zoom',sil:true,enh:true,cap:true,fmt:'9x16',capL:'orig',grad:'black'},sel:null};
 const pkey=()=>S.file?'izjave:p:'+S.file.name+':'+S.file.size:'';
 function saveProj(){if(!S.file)return;try{localStorage.setItem(pkey(),JSON.stringify({words:S.words,spk:S.spk,lang:S.lang,tr:S.tr,opts:S.opts}))}catch(e){}}
 const hist=[];function snap(){hist.push(JSON.stringify(S.words));if(hist.length>60)hist.shift()}
@@ -528,10 +529,17 @@ function drawCaps(t){
 function draw(){
   if(!S.vw)return;const W=C.width,Hh=C.height,now=performance.now();const r=R[P.i];
   X.fillStyle='#000';X.fillRect(0,0,W,Hh);
-  if(r&&r.m){if(!P.fz)freeze();X.drawImage(FR,0,0);drawCard(r.txt||'',now-P.fs)}
-  else{drawVideo(X,S.opts.tr==='zoom'&&P.cut%2?1.08:1);drawCaps(V.currentTime)}
+  if(r&&r.m){if(!P.fz)freeze();X.drawImage(FR,0,0);drawGrad();drawCard(r.txt||'',now-P.fs)}
+  else{drawVideo(X,S.opts.tr==='zoom'&&P.cut%2?1.08:1);drawGrad();drawCaps(V.currentTime)}
   if(S.opts.tr==='fade'&&P.ts&&now-P.ts<240){X.globalAlpha=1-(now-P.ts)/240;X.drawImage(PF,0,0);X.globalAlpha=1}
   drawLogo();
+}
+// tamniji donji dio (od dna do ~četvrtine visine), blagi prijelaz bez ruba
+function drawGrad(){
+  const g=S.opts.grad||'black';if(g==='off')return;const W=C.width,Hh=C.height,y0=Hh*.72;
+  const [c,a]=g==='gold'?['58,44,0',.88]:['0,0,0',.82];
+  const gr=X.createLinearGradient(0,y0,0,Hh);[0,.25,.5,.75,1].forEach(t=>gr.addColorStop(t,'rgba('+c+','+(a*Math.pow(t,1.4)).toFixed(3)+')'));
+  X.fillStyle=gr;X.fillRect(0,y0,W,Hh-y0);
 }
 function drawLogo(){
   if(cfg.logoPos==='off'||!LOGO.complete||!LOGO.naturalWidth)return;const W=C.width,Hh=C.height;
@@ -592,7 +600,7 @@ V.addEventListener('seeked',()=>{if(!P.on&&!P.exp)draw()});
 function paras(){const out=[];let cur=null;S.words.forEach((w,i)=>{if(!cur||cur.sp!==w.sp||(i&&w.s-S.words[i-1].e>4)){cur={sp:w.sp,idx:[]};out.push(cur)}cur.idx.push(i)});return out}
 function enterEditor(){
   $('start').classList.add('hide');$('ed').classList.remove('hide');$('mainBar').classList.remove('hide');$('bNew').classList.remove('hide');$('prog').classList.add('hide');
-  $('oTr').value=S.opts.tr;$('oFmt').value=S.opts.fmt;$('oCapL').value=S.opts.capL;
+  if(!S.opts.grad)S.opts.grad='black';$('oGrad').value=S.opts.grad;$('oTr').value=S.opts.tr;$('oFmt').value=S.opts.fmt;$('oCapL').value=S.opts.capL;
   [['oSil','sil'],['oEnh','enh'],['oCap','cap']].forEach(([id,k])=>$(id).classList.toggle('on',!!S.opts[k]));
   const en=/^en/.test(S.lang)||(!S.lang&&S.words.filter(w=>/^(the|and|is|we|i|to|it|you)$/i.test(bare(w.t))).length>S.words.length*.06);
   $('bTr').classList.toggle('hide',!en);$('oCapL').classList.toggle('hide',!S.tr);
@@ -643,6 +651,7 @@ $('bDict').onclick=()=>{snap();const n=applyDict();toast(n?'Ispravljeno riječi:
 $('bReset').onclick=()=>{if(!hist.length&&!S.words.some(w=>w.del||w.m)){toast('Nema promjena');return}snap();S.words.forEach(w=>{w.del=0;w.m=0});Object.values(S.spk).forEach(s=>s.q=0);renderSpk();changed();toast('Sve vraćeno (tekst ispravke ostaju)')};
 const optT=(id,k)=>$(id).onclick=()=>{S.opts[k]=!S.opts[k];$(id).classList.toggle('on',S.opts[k]);if(k==='enh')route();changed()};
 optT('oSil','sil');optT('oEnh','enh');optT('oCap','cap');
+$('oGrad').onchange=e=>{S.opts.grad=e.target.value;saveProj();P.fz=false;draw()};
 $('oTr').onchange=e=>{S.opts.tr=e.target.value;saveProj();draw()};
 $('oFmt').onchange=e=>{S.opts.fmt=e.target.value;sizeCanvas();P.fz=false;saveProj();draw()};
 $('oCapL').onchange=e=>{S.opts.capL=e.target.value;build();saveProj();draw()};
