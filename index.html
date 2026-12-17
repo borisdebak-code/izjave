@@ -72,7 +72,8 @@ header h1 b{color:var(--acc)}
 
 <style>
 #ed{display:grid;grid-template-columns:minmax(0,1fr);max-width:1240px;margin:0 auto}
-@media(min-width:960px){#ed{grid-template-columns:minmax(0,420px) minmax(0,1fr);gap:20px;padding:16px}#pv{position:sticky;top:76px;align-self:start}}
+@media(min-width:960px){#ed{grid-template-columns:minmax(0,420px) minmax(0,1fr);gap:20px;padding:16px}#pv{position:sticky;top:76px;align-self:start;max-height:calc(100vh - 160px);overflow-y:auto}#pv #cv{max-height:max(200px,calc(100vh - 480px))}#pv .opts{display:grid;grid-template-columns:1fr 1fr;overflow:visible;gap:6px}#pv .opts button,#pv .opts select{width:100%;min-height:36px;border-radius:12px;text-align:left;padding:0 12px}}
+@media(min-width:960px) and (min-height:1400px){#pv .opts{grid-template-columns:1fr}}
 #pv{background:var(--bg);padding:10px 16px 8px}
 @media(max-width:959px){#pv{position:sticky;top:57px;z-index:10;border-bottom:1px solid var(--line)}}
 #cvw{display:flex;justify-content:center;background:#000;border-radius:14px;overflow:hidden}
@@ -297,6 +298,7 @@ const DEF={nr:1,tr:'zoom',sil:true,enh:true,cap:true,fmt:'9x16',capL:'orig',grad
 const STYLE_KEYS=['nr','tr','sil','enh','cap','fmt','grad','lt','end','hk'];
 const S={file:null,words:[],spk:{},lang:'hr-HR',tr:null,opts:Object.assign({},DEF,cfg.def||{}),sel:null};
 const END=1.5,endLen=()=>S.opts.end?END:0;
+const INTRO=1,introLen=()=>S.opts.hk&&(S.opts.hook||'').trim()?INTRO:0;
 const pkey=()=>S.file?'izjave:p:'+S.file.name+':'+S.file.size:'';
 function saveProj(){if(!S.file)return;try{localStorage.setItem(pkey(),JSON.stringify({words:S.words,spk:S.spk,lang:S.lang,tu:S.tu,opts:S.opts}))}catch(e){}}
 const hist=[];function snap(){hist.push(JSON.stringify(S.words));if(hist.length>60)hist.shift()}
@@ -611,21 +613,24 @@ function draw(src=V,tc=V.currentTime,now=performance.now(),ot=null){
   if(!S.vw)return;const W=C.width,Hh=C.height;const r=R[P.i];
   X.fillStyle='#000';X.fillRect(0,0,W,Hh);
   if(P.end){if(!P.fz)freeze(src);X.drawImage(FR,0,0);drawEnd(now-P.end);return}
+  if(P.intro){if(!P.fz)freeze(src);X.drawImage(FR,0,0);drawHook(0,now-P.it);drawLogo();return}
   if(ot==null)ot=r?outAt(P.i,tc):0;
   if(r&&r.m){if(!P.fz)freeze(src);X.drawImage(FR,0,0);drawGrad();drawCard(r.txt||'',now-P.fs)}
   else{drawVideo(X,S.opts.tr==='zoom'&&P.cut%2?1.08:1,src);drawGrad();drawCaps(tc)}
   if(S.opts.tr==='fade'&&P.ts&&now-P.ts<240){X.globalAlpha=1-(now-P.ts)/240;X.drawImage(PF,0,0);X.globalAlpha=1}
   if(!(r&&r.m))drawLT(ot);
-  drawHook(ot);
+  if(!(r&&r.m))drawHook(ot,-1);
   drawLogo();
 }
 const ease=p=>1-Math.pow(1-Math.max(0,Math.min(1,p)),3);
-function drawHook(ot){
-  const t=(S.opts.hook||'').trim();if(!S.opts.hk||!t||ot>2.9)return;
-  const W=C.width,Hh=C.height,u=Math.min(W,Hh),a=ot<.25?ot/.25:ot>2.5?(2.9-ot)/.4:1,e=ease(a);
+// naslov: u uvodnoj sekundi (zamućena prva slika) pa još ~1,5 s preko videa, na sredini
+function drawHook(ot,introAge){
+  const t=(S.opts.hook||'').trim();if(!S.opts.hk||!t)return;
+  let a;if(introAge>=0)a=Math.min(1,introAge/250);else{if(ot>1.5)return;a=ot>1.1?(1.5-ot)/.4:1}
+  const W=C.width,Hh=C.height,u=Math.min(W,Hh),e=ease(a);
   const tx=cfg.capS==='up'?t.toLocaleUpperCase('hr'):t;let fs=u*.074,lines;
   for(let k=0;k<6;k++){X.font=`800 ${fs}px Outfit, Inter, sans-serif`;lines=wrap(X,tx,W*.8);if(lines.length<=3)break;fs*=.88}
-  const lh=fs*1.15,bw=Math.min(W*.9,Math.max(...lines.map(l=>X.measureText(l).width))+fs*1.2),bh=lines.length*lh+fs*.7,cy=Hh*.21;
+  const lh=fs*1.15,bw=Math.min(W*.9,Math.max(...lines.map(l=>X.measureText(l).width))+fs*1.2),bh=lines.length*lh+fs*.7,cy=Hh*.5;
   X.save();X.globalAlpha=e;X.translate(W/2,cy);X.scale(.94+.06*e,.94+.06*e);
   X.shadowColor='rgba(0,0,0,.35)';X.shadowBlur=u*.03;X.fillStyle=cfg.acc;rr(X,-bw/2,-bh/2,bw,bh,fs*.3);X.fill();X.shadowColor='transparent';
   X.fillStyle='#10141c';X.textAlign='center';X.textBaseline='middle';lines.forEach((l,k)=>X.fillText(l,0,-bh/2+fs*.35+lh*k+lh/2));X.restore();
@@ -675,11 +680,12 @@ function enterSeg(i){P.i=i;P.fs=performance.now();P.fz=false;P.fade=false;const 
 async function startPlay(fromIdx=0,fromT=null){
   audio();build();if(!R.length){toast('Sve je izrezano');return}
   sizeCanvas();P.on=true;P.cut=0;P.ts=0;P.end=0;
-  const i=Math.min(fromIdx,R.length-1);await seekTo(fromT!=null?fromT:R[i].s);
+  const i=Math.min(fromIdx,R.length-1);await seekTo(fromT!=null?fromT:R[i].s);P.intro=false;
+  if(introLen()&&i===0&&(fromT==null||fromT<=R[0].s+.05)){P.i=0;P.fz=false;P.intro=true;P.it=performance.now();gainTo(0,.01);setIcon();requestAnimationFrame(tick);return}
   enterSeg(i);try{await V.play()}catch(e){P.on=false;toast('Dodirni ponovno za reprodukciju');return}
   nrStart(V.currentTime);setIcon();requestAnimationFrame(tick);
 }
-function stopPlay(){P.on=false;P.end=0;V.pause();nrStop();gainTo(0,.01);setIcon()}
+function stopPlay(){P.on=false;P.end=0;P.intro=false;V.pause();nrStop();gainTo(0,.01);setIcon()}
 async function advance(){
   P.busy=true;const n=P.i+1;
   if(n>=R.length){if(S.opts.end&&!P.end){PF.getContext('2d').drawImage(C,0,0);P.end=performance.now();P.fz=false;V.pause();nrStop();gainTo(0,.05);P.busy=false;return}
@@ -697,6 +703,10 @@ async function advance(){
 let lastCur=-1;
 function tick(){
   if(!P.on)return;
+  if(P.intro){draw();const el=(performance.now()-P.it)/1000;
+    if(P.exp){const p=el/(introLen()+TOT+endLen());$('xB').style.width=(p*100)+'%';$('xT').textContent=Math.round(p*100)+'%'}
+    if(el>=introLen()){P.intro=false;enterSeg(P.i);P.fs=performance.now();V.play().then(()=>nrStart(V.currentTime)).catch(()=>{})}
+    requestAnimationFrame(tick);return}
   if(P.end){draw();const el=(performance.now()-P.end)/1000,o=TOT+el;
     if(P.exp){const p=o/(TOT+END);$('xB').style.width=(p*100)+'%';$('xT').textContent=Math.round(p*100)+'%'}else{$('tm').textContent=fmt(o)+' / '+fmt(TOT+END)}
     if(el>=END){P.end=0;P.on=false;setIcon();if(P.exp)finishExport();return}
@@ -865,6 +875,7 @@ $('bSrt').onclick=()=>{close('ovTxt');build();const ts=x=>{const h=Math.floor(x/
   const rows=[];
   CH.forEach(c=>{const ri=c.r!=null?c.r:R.findIndex(r=>c.s>=r.s-.2&&c.s<=r.e);if(ri<0)return;rows.push([outAt(ri,c.s),outAt(ri,c.e),c.tx!=null?c.tx:c.i.map(i=>S.words[i].t).join(' ')])});
   R.forEach((r,ri)=>{if(r.m&&r.txt)rows.push([outAt(ri,r.s),outAt(ri,r.e),r.txt])});
+  const IO=introLen();rows.forEach(r=>{r[0]+=IO;r[1]+=IO});
   rows.sort((a,b)=>a[0]-b[0]);
   dl(new Blob([rows.map((r,k)=>(k+1)+'\n'+ts(r[0])+' --> '+ts(Math.max(r[1],r[0]+.3))+'\n'+r[2]+'\n').join('\n')],{type:'text/plain'}),fname('srt'))};
 
@@ -920,12 +931,12 @@ async function exportOffline(vb){
   if(!S.ab||S.abFor!==S.file){S.ab=await decodeFile(S.file);S.abFor=S.file}
   if(S.opts.nr&&!S.nab){$('xT').textContent='Čistim zvuk od buke…';await startDenoise()}
   const ab=S.opts.nr&&S.nab?S.nab:S.ab,sr=ab.sampleRate,ch=Math.min(2,ab.numberOfChannels);
-  const oc=new OfflineAudioContext(ch,Math.ceil((TOT+endLen()+.05)*sr),sr);
+  const IL=introLen(),oc=new OfflineAudioContext(ch,Math.ceil((IL+TOT+endLen()+.05)*sr),sr);
   let mix=oc.destination;
   if(S.opts.enh){const hp=oc.createBiquadFilter();hp.type='highpass';hp.frequency.value=90;const pk=oc.createBiquadFilter();pk.type='peaking';pk.frequency.value=3000;pk.Q.value=1;pk.gain.value=3;
     const cp=oc.createDynamicsCompressor();cp.threshold.value=-26;cp.knee.value=10;cp.ratio.value=3.5;cp.attack.value=.005;cp.release.value=.2;const mk=oc.createGain();mk.gain.value=1.7;
     hp.connect(pk);pk.connect(cp);cp.connect(mk);mk.connect(oc.destination);mix=hp}
-  let off=0;
+  let off=IL;
   R.forEach((r,i)=>{const d=r.e-r.s,pv=R[i-1],nx=R[i+1],vol=r.m?0:1;
     const s=oc.createBufferSource();s.buffer=ab;const g=oc.createGain();s.connect(g);g.connect(mix);
     const fin=r.cont?Math.min(.15,d/2):Math.min(.015,d/2);
@@ -941,16 +952,17 @@ async function exportOffline(vb){
   await out.start();
   const input=new MB.Input({source:new MB.BlobSource(S.file),formats:MB.ALL_FORMATS});
   const sink=new MB.CanvasSink(await input.getPrimaryVideoTrack(),{poolSize:3});
-  const N0=Math.max(1,Math.round(TOT*FPS)),N=N0+Math.round(endLen()*FPS),fr=[];let ri=0,acc=0;
-  for(let j=0;j<N;j++){const o=j/FPS;if(j>=N0){fr.push({ri:R.length-1,t:Math.max(R[R.length-1].s,R[R.length-1].e-.04),end:1});continue}while(ri<R.length-1&&o>=acc+(R[ri].e-R[ri].s)){acc+=R[ri].e-R[ri].s;ri++}fr.push({ri,t:Math.min(R[ri].e,R[ri].s+(o-acc))})}
+  const NI=Math.round(IL*FPS),N0=NI+Math.max(1,Math.round(TOT*FPS)),N=N0+Math.round(endLen()*FPS),fr=[];let ri=0,acc=0;
+  for(let j=0;j<N;j++){const o=(j-NI)/FPS;if(j<NI){fr.push({ri:0,t:R[0].s,intro:1});continue}if(j>=N0){fr.push({ri:R.length-1,t:Math.max(R[R.length-1].s,R[R.length-1].e-.04),end:1});continue}while(ri<R.length-1&&o>=acc+(R[ri].e-R[ri].s)){acc+=R[ri].e-R[ri].s;ri++}fr.push({ri,t:Math.min(R[ri].e,R[ri].s+(o-acc))})}
   P.exp=true;P.cancel=false;P.cut=0;P.ts=0;P.i=-1;P.end=0;let j=0,last=null;
   $('xT').textContent='Slažem video…';
   for await(const wc of sink.canvasesAtTimestamps(fr.map(f=>f.t))){
     if(P.cancel)break;
     const f=fr[j],now=j/FPS*1000,src=wc?wc.canvas:last;if(src)last=src;
-    if(f.end&&!P.end){PF.getContext('2d').drawImage(C,0,0);P.end=now||1;P.fz=false}
-    else if(!f.end&&f.ri!==P.i){if(P.i>=0&&!R[f.ri].cont){PF.getContext('2d').drawImage(C,0,0);P.cut++;P.ts=now||1}P.i=f.ri;P.fs=now;P.fz=false}
-    if(src)draw(src,f.t,now,j/FPS);
+    P.intro=!!f.intro;if(f.intro){P.it=0;if(j===0){P.i=0;P.fz=false}}
+    else if(f.end&&!P.end){PF.getContext('2d').drawImage(C,0,0);P.end=now||1;P.fz=false}
+    else if(!f.end&&(f.ri!==P.i||j===NI)){if(j===NI){P.i=f.ri;P.fs=now;P.fz=false}else{if(P.i>=0&&!R[f.ri].cont){PF.getContext('2d').drawImage(C,0,0);P.cut++;P.ts=now||1}P.i=f.ri;P.fs=now;P.fz=false}}
+    if(src)draw(src,f.t,now,(j-NI)/FPS);
     await vs.add(j/FPS,1/FPS);
     j++;if(j%10===0){const p=j/N;$('xB').style.width=(p*100)+'%';$('xT').textContent='Slažem video… '+Math.round(p*100)+'%'}
   }
@@ -962,7 +974,7 @@ async function exportOffline(vb){
   return true;
 }
 function checks(){
-  const out=[],len=TOT+endLen();
+  const out=[],len=introLen()+TOT+endLen();
   if(len>90)out.push('Video traje '+fmt(len)+'. Za Reels je preporuka do 90 sekundi, kraći videi bolje prolaze.');
   R.forEach(r=>{if(!r.m||!r.txt)return;const d=r.e-r.s,need=r.txt.length/15+.8;if(d<need)out.push('Kartica „'+r.txt.slice(0,40)+(r.txt.length>40?'…':'')+'” traje '+d.toFixed(1)+' s, a za čitanje treba oko '+need.toFixed(1)+' s. Skrati tekst kartice (Ispravi).')});
   const lo=S.words.filter(w=>w.lo&&!w.del).length;if(lo)out.push(lo+(lo===1?' riječ je označena':' riječi je označeno')+' za provjeru (valovita crta).');
@@ -995,7 +1007,9 @@ async function doExport(){
   rec.ondataavailable=e=>{if(e.data&&e.data.size)chunks.push(e.data)};
   rec.onstop=async()=>{const raw=new Blob(chunks,{type:(rec.mimeType||mime||'video/mp4').split(';')[0]});window.izjaveRaw=raw;expBlob=await fixMp4(raw,vb);showExport()};
   P.exp=true;P.on=true;P.cut=0;P.ts=0;
-  await seekTo(R[0].s);enterSeg(0);draw();rec.start(1000);
+  await seekTo(R[0].s);enterSeg(0);
+  if(introLen()){P.fz=false;P.intro=true;P.it=performance.now();gainTo(0,.01);draw();rec.start(1000);requestAnimationFrame(tick);return}
+  draw();rec.start(1000);
   try{await V.play()}catch(e){toast('Izvoz nije krenuo: '+e.message);P.exp=false;P.on=false;return}
   requestAnimationFrame(tick);
 }
