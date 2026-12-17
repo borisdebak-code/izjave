@@ -103,6 +103,7 @@ header h1 b{color:var(--acc)}
     <div class="opts">
       <select id="oTr" aria-label="Prijelaz na rezu"><option value="zoom">Rez: zoom</option><option value="fade">Rez: pretapanje</option><option value="cut">Rez: čisti</option></select>
       <button id="oSil" class="on">Skrati tišine</button>
+      <button id="oNr" class="on">Ukloni buku</button>
       <button id="oEnh" class="on">Poboljšaj zvuk</button>
       <button id="oCap" class="on">Titlovi</button>
       <button id="oLt" class="on">Ime govornika</button>
@@ -292,8 +293,8 @@ $('cOk').onclick=()=>{cfg.key=$('cKey').value.trim();cfg.dict=$('cDict').value;c
 $('keyWarn').classList.toggle('hide',!!cfg.key);
 
 // ---------- stanje ----------
-const DEF={tr:'zoom',sil:true,enh:true,cap:true,fmt:'9x16',capL:'orig',grad:'black',hk:1,hook:'',lt:1,end:1};
-const STYLE_KEYS=['tr','sil','enh','cap','fmt','grad','lt','end','hk'];
+const DEF={nr:1,tr:'zoom',sil:true,enh:true,cap:true,fmt:'9x16',capL:'orig',grad:'black',hk:1,hook:'',lt:1,end:1};
+const STYLE_KEYS=['nr','tr','sil','enh','cap','fmt','grad','lt','end','hk'];
 const S={file:null,words:[],spk:{},lang:'hr-HR',tr:null,opts:Object.assign({},DEF,cfg.def||{}),sel:null};
 const END=1.5,endLen=()=>S.opts.end?END:0;
 const pkey=()=>S.file?'izjave:p:'+S.file.name+':'+S.file.size:'';
@@ -311,7 +312,7 @@ $('bNew').onclick=()=>{stopPlay();$('ed').classList.add('hide');$('mainBar').cla
 function prog(t,p,err){$('prog').classList.remove('hide');$('progT').textContent=t;$('progB').style.width=(p*100)+'%';$('progE').textContent=err||''}
 
 async function loadFile(f){
-  S.file=f;S.lang=$('lang').value;S.opts=Object.assign({},DEF,cfg.def||{});S.tu=null;
+  S.file=f;S.lang=$('lang').value;S.nab=null;S.nrP=null;nrStop&&nrStop();S.opts=Object.assign({},DEF,cfg.def||{});S.tu=null;
   if(V.src)URL.revokeObjectURL(V.src);
   V.src=URL.createObjectURL(f);
   await new Promise((r,j)=>{V.onloadedmetadata=r;V.onerror=()=>j(Error('Preglednik ne može otvoriti ovaj video.'))}).catch(e=>{prog('Greška',0,e.message);throw e});
@@ -508,13 +509,48 @@ function audio(){
   const pk=AC.createBiquadFilter();pk.type='peaking';pk.frequency.value=3000;pk.Q.value=1;pk.gain.value=3;
   const cp=AC.createDynamicsCompressor();cp.threshold.value=-26;cp.knee.value=10;cp.ratio.value=3.5;cp.attack.value=.005;cp.release.value=.2;
   const mk=AC.createGain();mk.gain.value=1.7;
-  hp.connect(pk);pk.connect(cp);cp.connect(mk);enhIn=hp;enhOut=mk;
+  hp.connect(pk);pk.connect(cp);cp.connect(mk);enhIn=hp;enhOut=mk;nrIn=AC.createGain();
   gEnv=AC.createGain();gEnv.gain.value=0;
   gEnv.connect(AC.destination);
   route();
 }
-function route(){if(!AC)return;try{src.disconnect()}catch(e){}try{enhOut.disconnect()}catch(e){}
-  if(S.opts.enh){src.connect(enhIn);enhOut.connect(gEnv)}else src.connect(gEnv)}
+function route(){if(!AC)return;try{src.disconnect()}catch(e){}try{enhOut.disconnect()}catch(e){}try{nrIn.disconnect()}catch(e){}
+  const inp=S.opts.enh?enhIn:gEnv;if(S.opts.enh)enhOut.connect(gEnv);
+  if(S.opts.nr&&S.nab)nrIn.connect(inp);else src.connect(inp)}
+// očišćeni zvuk u pregledu svira iz međuspremnika, poravnat s videom na svakom pokretanju i rezu
+let nrSrc=null,nrIn=null;
+function nrStart(t){nrStop();if(!AC||!S.opts.nr||!S.nab)return;nrSrc=AC.createBufferSource();nrSrc.buffer=S.nab;nrSrc.connect(nrIn);nrSrc.start(0,Math.max(0,t))}
+function nrStop(){if(nrSrc){try{nrSrc.stop()}catch(e){}try{nrSrc.disconnect()}catch(e){}nrSrc=null}}
+// uklanjanje buke (RNNoise): radi u pozadini, u 2–3 dretve, na 48 kHz mono
+const RNN='https://cdn.jsdelivr.net/npm/@shiguredo/rnnoise-wasm@2025.1.5/dist/rnnoise.js';
+function nrLabel(p){const b=$('oNr');b.textContent=p==null?'Ukloni buku':'Čistim zvuk… '+Math.round(p*100)+'%'}
+function startDenoise(){
+  if(S.nab||S.nrP||!S.file)return S.nrP;
+  const file=S.file;
+  S.nrP=(async()=>{
+    nrLabel(0);
+    if(!S.ab||S.abFor!==file){S.ab=await decodeFile(file);S.abFor=file}
+    const ab=S.ab,SR=48000,len=Math.ceil(ab.duration*SR);
+    const oc=new OfflineAudioContext(1,len,SR),bs=oc.createBufferSource();bs.buffer=ab;bs.connect(oc.destination);bs.start();
+    const x=(await oc.startRendering()).getChannelData(0);
+    const FS=480,PRE=FS*50,K=Math.max(1,Math.min(3,(navigator.hardwareConcurrency||2)-1)),step=Math.ceil(x.length/K/FS)*FS;
+    const code="import {Rnnoise} from '"+RNN+"';onmessage=async e=>{const x=e.data.x,rn=await Rnnoise.load(),st=rn.createDenoiseState(),N=rn.frameSize,y=new Float32Array(x.length),f=new Float32Array(N);for(let i=0;i+N<=x.length;i+=N){for(let k=0;k<N;k++)f[k]=x[i+k]*32768;st.processFrame(f);for(let k=0;k<N;k++)y[i+k]=f[k]/32768;if(i%(N*400)===0)postMessage({p:i/x.length})}st.destroy();postMessage({y},[y.buffer])}";
+    const url=URL.createObjectURL(new Blob([code],{type:'text/javascript'}));
+    const prog=new Array(K).fill(0);
+    const run=k=>new Promise((res,rej)=>{const s0=k*step,a=Math.max(0,s0-PRE),e=Math.min(x.length,s0+step);
+      const w=new Worker(url,{type:'module'});w.onerror=ev=>{w.terminate();rej(Error(ev.message||'worker'))};
+      w.onmessage=ev=>{if(ev.data.p!=null){prog[k]=ev.data.p;nrLabel(prog.reduce((q,v)=>q+v,0)/K)}else{w.terminate();res({s0,a,y:ev.data.y})}};
+      w.postMessage({x:x.slice(a,e)})});
+    const parts=await Promise.all([...Array(K).keys()].map(run));URL.revokeObjectURL(url);
+    const y=new Float32Array(x.length);parts.forEach(({s0,a,y:py})=>y.set(py.subarray(s0-a,s0-a+Math.min(step,x.length-s0)),s0));
+    const D=960,DRY=.06,out=new AudioBuffer({length:x.length,numberOfChannels:1,sampleRate:SR}),o=out.getChannelData(0);
+    for(let i=0;i<x.length;i++)o[i]=(i+D<x.length?y[i+D]:0)*(1-DRY)+x[i]*DRY;
+    if(S.file!==file)return null;
+    S.nab=out;nrLabel(null);route();if(P.on&&!P.end)nrStart(V.currentTime);
+    toast('Buka uklonjena');return out;
+  })().catch(e=>{console.warn('denoise',e);S.nrP=null;nrLabel(null);S.opts.nr=0;$('oNr').classList.remove('on');toast('Uklanjanje buke nije uspjelo na ovom uređaju',4000);return null});
+  return S.nrP;
+}
 function gainTo(v,tc){if(!gEnv)return;const n=AC.currentTime;gEnv.gain.cancelScheduledValues(n);gEnv.gain.setValueAtTime(gEnv.gain.value,n);gEnv.gain.setTargetAtTime(v,n,tc)}
 
 // ---------- crtanje ----------
@@ -641,20 +677,21 @@ async function startPlay(fromIdx=0,fromT=null){
   sizeCanvas();P.on=true;P.cut=0;P.ts=0;P.end=0;
   const i=Math.min(fromIdx,R.length-1);await seekTo(fromT!=null?fromT:R[i].s);
   enterSeg(i);try{await V.play()}catch(e){P.on=false;toast('Dodirni ponovno za reprodukciju');return}
-  setIcon();requestAnimationFrame(tick);
+  nrStart(V.currentTime);setIcon();requestAnimationFrame(tick);
 }
-function stopPlay(){P.on=false;P.end=0;V.pause();gainTo(0,.01);setIcon()}
+function stopPlay(){P.on=false;P.end=0;V.pause();nrStop();gainTo(0,.01);setIcon()}
 async function advance(){
   P.busy=true;const n=P.i+1;
-  if(n>=R.length){if(S.opts.end&&!P.end){PF.getContext('2d').drawImage(C,0,0);P.end=performance.now();P.fz=false;V.pause();gainTo(0,.05);P.busy=false;return}
+  if(n>=R.length){if(S.opts.end&&!P.end){PF.getContext('2d').drawImage(C,0,0);P.end=performance.now();P.fz=false;V.pause();nrStop();gainTo(0,.05);P.busy=false;return}
     P.on=false;V.pause();gainTo(0,.01);P.busy=false;setIcon();if(P.exp)finishExport();return}
   if(R[n].cont&&Math.abs(R[n].s-V.currentTime)<.25){enterSeg(n);P.busy=false;return}
   const pc=PF.getContext('2d');pc.drawImage(C,0,0);
   if(P.exp&&rec&&rec.state==='recording')try{rec.pause()}catch(e){}
-  V.pause();await seekTo(R[n].s);P.cut++;enterSeg(n);
+  V.pause();nrStop();await seekTo(R[n].s);P.cut++;enterSeg(n);
   if(P.exp&&rec&&rec.state==='paused')try{rec.resume()}catch(e){}
   P.ts=performance.now();
   try{await V.play()}catch(e){}
+  nrStart(V.currentTime);
   P.busy=false;
 }
 let lastCur=-1;
@@ -683,7 +720,7 @@ function setIcon(){$('icP').innerHTML=P.on?'<path d="M6 4h4v16H6zM14 4h4v16h-4z"
 $('bPlay').onclick=()=>{if(P.exp)return;if(P.on)stopPlay();else{build();let i=0,t=null;const ct=V.currentTime;const k=R.findIndex(r=>ct>=r.s&&ct<r.e-.1);if(k>=0){i=k;t=ct}startPlay(i,t)}};
 let seeking=false;
 $('seek').addEventListener('input',async e=>{seeking=true;P.end=0;build();if(!R.length)return;let o=e.target.value/1000*TOT,i=0;while(i<R.length-1&&o>R[i].e-R[i].s){o-=R[i].e-R[i].s;i++}
-  const t=R[i].s+o;if(P.on){V.pause();await seekTo(t);enterSeg(i);V.play().catch(()=>{})}else{await seekTo(t);P.i=i;P.fz=false;P.fs=performance.now()-1000;draw();$('tm').textContent=fmt(e.target.value/1000*TOT)+' / '+fmt(TOT)}seeking=false});
+  const t=R[i].s+o;if(P.on){V.pause();nrStop();await seekTo(t);enterSeg(i);V.play().then(()=>nrStart(V.currentTime)).catch(()=>{})}else{await seekTo(t);P.i=i;P.fz=false;P.fs=performance.now()-1000;draw();$('tm').textContent=fmt(e.target.value/1000*TOT)+' / '+fmt(TOT)}seeking=false});
 V.addEventListener('seeked',()=>{if(!P.on&&!P.exp)draw()});
 
 // ---------- urednik ----------
@@ -694,6 +731,7 @@ function enterEditor(){
   [['oSil','sil'],['oEnh','enh'],['oCap','cap'],['oLt','lt'],['oEnd','end']].forEach(([id,k])=>$(id).classList.toggle('on',!!S.opts[k]));
   const en=/^en/.test(S.lang)||(!S.lang&&S.words.filter(w=>/^(the|and|is|we|i|to|it|you)$/i.test(bare(w.t))).length>S.words.length*.06);
   $('bTr').classList.toggle('hide',!en);$('oCapL').classList.toggle('hide',!S.tu);
+  $('oNr').classList.toggle('on',!!S.opts.nr);nrLabel(null);if(S.opts.nr)setTimeout(startDenoise,300);
   build();sizeCanvas();renderSpk();renderTx();
   seekTo(R[0]?R[0].s:0).then(()=>{P.i=0;P.fz=false;P.fs=performance.now()-1000;draw()});
   $('tm').textContent='0:00 / '+fmt(TOT);
@@ -759,6 +797,7 @@ $('bFil').onclick=()=>{snap();let n=0;const on=S.words.some(w=>w.del===2);
 $('bDict').onclick=()=>{snap();const n=applyDict();toast(n?'Ispravljeno riječi: '+n:(cfg.dict.trim()?'Nema što ispraviti':'Rječnik je prazan – dodaj imena u Postavkama'));build()};
 $('bReset').onclick=()=>{if(!hist.length&&!S.words.some(w=>w.del||w.m)){toast('Nema promjena');return}snap();S.words.forEach(w=>{w.del=0;w.m=0});Object.values(S.spk).forEach(s=>s.q=0);renderSpk();changed();toast('Sve vraćeno (tekst ispravke ostaju)')};
 const optT=(id,k)=>$(id).onclick=()=>{S.opts[k]=!S.opts[k];$(id).classList.toggle('on',S.opts[k]);if(k==='enh')route();changed()};
+$('oNr').onclick=()=>{S.opts.nr=S.opts.nr?0:1;$('oNr').classList.toggle('on',!!S.opts.nr);saveProj();if(S.opts.nr&&!S.nab)startDenoise();route();if(P.on&&!P.end){if(S.opts.nr&&S.nab)nrStart(V.currentTime);else nrStop()}};
 optT('oSil','sil');optT('oEnh','enh');optT('oCap','cap');optT('oLt','lt');optT('oEnd','end');
 $('oSz').onclick=()=>{P.sz=!P.sz;$('oSz').classList.toggle('on',P.sz);drawSZ();if(P.sz&&C.width>=C.height)toast('Sigurna zona prikazuje se za okomite formate (9:16, 4:5)')};
 $('bStyle').onclick=()=>{cfg.def={};STYLE_KEYS.forEach(k=>cfg.def[k]=S.opts[k]);saveCfg();toast('Stil spremljen – vrijedi za svaku novu snimku')};
@@ -879,7 +918,8 @@ async function exportOffline(vb){
   const FPS=30,W=C.width,Hh=C.height;
   $('xT').textContent='Pripremam zvuk…';
   if(!S.ab||S.abFor!==S.file){S.ab=await decodeFile(S.file);S.abFor=S.file}
-  const ab=S.ab,sr=ab.sampleRate,ch=Math.min(2,ab.numberOfChannels);
+  if(S.opts.nr&&!S.nab){$('xT').textContent='Čistim zvuk od buke…';await startDenoise()}
+  const ab=S.opts.nr&&S.nab?S.nab:S.ab,sr=ab.sampleRate,ch=Math.min(2,ab.numberOfChannels);
   const oc=new OfflineAudioContext(ch,Math.ceil((TOT+endLen()+.05)*sr),sr);
   let mix=oc.destination;
   if(S.opts.enh){const hp=oc.createBiquadFilter();hp.type='highpass';hp.frequency.value=90;const pk=oc.createBiquadFilter();pk.type='peaking';pk.frequency.value=3000;pk.Q.value=1;pk.gain.value=3;
