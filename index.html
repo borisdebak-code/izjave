@@ -1,0 +1,682 @@
+<!DOCTYPE html>
+<html lang="hr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>Izjave – uređivanje kroz tekst</title>
+<meta name="theme-color" content="#0e1116">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Outfit:wght@600;700;800&display=swap" rel="stylesheet">
+<style>
+:root{--bg:#0e1116;--pan:#171b22;--pan2:#1f242d;--line:#2a303b;--ink:#eef1f5;--mut:#8b94a5;--acc:#ff7a1a;--del:#5b6270;--mute:#3b82f6;--sel:#ff7a1a33}
+*{box-sizing:border-box;min-width:0}
+html,body{margin:0;height:100%}
+body{background:var(--bg);color:var(--ink);font:16px/1.5 Inter,system-ui,sans-serif;overflow-x:clip;-webkit-tap-highlight-color:transparent}
+button,select,input,textarea{font:inherit;color:inherit}
+button{background:var(--pan2);border:1px solid var(--line);border-radius:12px;min-height:44px;padding:0 14px;cursor:pointer;font-weight:600}
+button:focus-visible,select:focus-visible,input:focus-visible,textarea:focus-visible{outline:2px solid var(--acc);outline-offset:2px}
+button.pri{background:var(--acc);border-color:var(--acc);color:#1a0d00}
+button.on{background:#ff7a1a22;border-color:var(--acc);color:#ffb27a}
+button:disabled{opacity:.45}
+select,input,textarea{background:var(--pan2);border:1px solid var(--line);border-radius:10px;min-height:44px;padding:8px 10px;font-size:16px;width:100%}
+h1,h2,h3{font-family:Outfit,Inter,sans-serif;margin:0;line-height:1.1}
+.hide{display:none!important}
+header{display:flex;align-items:center;gap:10px;padding:10px 16px;padding-top:max(10px,env(safe-area-inset-top));border-bottom:1px solid var(--line);background:var(--bg);position:sticky;top:0;z-index:20}
+header h1{font-size:22px;flex:1}
+header h1 b{color:var(--acc)}
+.ib{width:44px;padding:0;display:grid;place-items:center}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+</style>
+</head>
+<body>
+<header>
+  <h1>Izjave<b>.</b></h1>
+  <button class="ib hide" id="bNew" aria-label="Nova snimka" title="Nova snimka"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M12 5v14M5 12h14"/></svg></button>
+  <button class="ib" id="bSet" aria-label="Postavke" title="Postavke"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.7 1.7 0 0 0 .3 1.8l.1.1a2 2 0 1 1-2.8 2.8l-.1-.1a1.7 1.7 0 0 0-1.8-.3 1.7 1.7 0 0 0-1 1.5V21a2 2 0 1 1-4 0v-.1a1.7 1.7 0 0 0-1.1-1.5 1.7 1.7 0 0 0-1.8.3l-.1.1a2 2 0 1 1-2.8-2.8l.1-.1a1.7 1.7 0 0 0 .3-1.8 1.7 1.7 0 0 0-1.5-1H3a2 2 0 1 1 0-4h.1a1.7 1.7 0 0 0 1.5-1.1 1.7 1.7 0 0 0-.3-1.8l-.1-.1a2 2 0 1 1 2.8-2.8l.1.1a1.7 1.7 0 0 0 1.8.3H9a1.7 1.7 0 0 0 1-1.5V3a2 2 0 1 1 4 0v.1a1.7 1.7 0 0 0 1 1.5 1.7 1.7 0 0 0 1.8-.3l.1-.1a2 2 0 1 1 2.8 2.8l-.1.1a1.7 1.7 0 0 0-.3 1.8V9a1.7 1.7 0 0 0 1.5 1H21a2 2 0 1 1 0 4h-.1a1.7 1.7 0 0 0-1.5 1z"/></svg></button>
+</header>
+
+<style>
+#start{max-width:640px;margin:0 auto;padding:20px 16px 40px}
+#drop{display:grid;place-items:center;text-align:center;gap:8px;border:2px dashed var(--line);border-radius:20px;padding:44px 16px;background:var(--pan);cursor:pointer}
+#drop.over{border-color:var(--acc)}
+#drop h2{font-size:26px}
+#drop p{margin:0;color:var(--mut)}
+.row{display:flex;gap:10px;flex-wrap:wrap;align-items:center}
+.row>*{flex:1 1 140px}
+#start .row{margin-top:14px}
+.lbl{font-size:13px;color:var(--mut);margin:0 0 4px}
+.note{font-size:13px;color:var(--mut)}
+.card{background:var(--pan);border:1px solid var(--line);border-radius:16px;padding:14px}
+#keyWarn{margin-top:14px;border-color:#ff7a1a66}
+#prog{margin-top:18px}
+.bar{height:8px;background:var(--pan2);border-radius:8px;overflow:hidden;margin-top:8px}
+.bar i{display:block;height:100%;width:0;background:var(--acc);transition:width .3s}
+.err{color:#ff8b8b;white-space:pre-wrap;font-size:14px;margin-top:10px}
+</style>
+<main id="start">
+  <label id="drop" for="fIn">
+    <svg width="44" height="44" viewBox="0 0 24 24" fill="none" stroke="#ff7a1a" stroke-width="1.8"><rect x="3" y="5" width="13" height="14" rx="2"/><path d="m16 10 5-3v10l-5-3"/></svg>
+    <h2>Ubaci video izjave</h2>
+    <p>Dodirni za odabir ili povuci datoteku ovdje (do ~5 min)</p>
+  </label>
+  <input type="file" id="fIn" accept="video/*" class="hide">
+  <div class="row">
+    <div><p class="lbl">Jezik izjave</p>
+      <select id="lang"><option value="hr-HR">Hrvatski</option><option value="en-US">Engleski</option><option value="">Automatski</option></select></div>
+  </div>
+  <div class="card hide" id="keyWarn">Za transkripciju treba besplatan Gemini API ključ. Otvori <b>Postavke</b> (kotačić gore desno) i zalijepi ga.</div>
+  <div id="prog" class="hide"><div id="progT">…</div><div class="bar"><i id="progB"></i></div><div class="err" id="progE"></div></div>
+  <p class="note" style="margin-top:18px">Snimka ostaje na tvom uređaju. Za transkripciju se na Gemini šalje samo zvuk.</p>
+</main>
+
+<style>
+#ed{display:grid;grid-template-columns:minmax(0,1fr);max-width:1240px;margin:0 auto}
+@media(min-width:960px){#ed{grid-template-columns:minmax(0,420px) minmax(0,1fr);gap:20px;padding:16px}#pv{position:sticky;top:76px;align-self:start}}
+#pv{background:var(--bg);padding:10px 16px 8px}
+@media(max-width:959px){#pv{position:sticky;top:57px;z-index:10;border-bottom:1px solid var(--line)}}
+#cvw{display:flex;justify-content:center;background:#000;border-radius:14px;overflow:hidden}
+#cv{display:block;max-width:100%;max-height:42vh;height:auto}
+@media(min-width:960px){#cv{max-height:62vh}}
+.ctl{display:flex;gap:8px;align-items:center;margin-top:8px}
+#bPlay{width:52px;padding:0;display:grid;place-items:center}
+#tm{font-variant-numeric:tabular-nums;color:var(--mut);font-size:14px;flex:1}
+#seek{flex:2;accent-color:var(--acc);min-height:32px;padding:0;background:none;border:0}
+.opts{display:flex;gap:6px;overflow-x:auto;padding:8px 0 2px;scrollbar-width:none}
+.opts::-webkit-scrollbar{display:none}
+.opts button,.opts select{flex:none;font-size:14px;min-height:38px;width:auto;border-radius:20px;padding:0 12px}
+</style>
+<section id="ed" class="hide">
+  <div id="pv">
+    <div id="cvw"><canvas id="cv" width="576" height="1024"></canvas></div>
+    <div class="ctl">
+      <button id="bPlay" class="pri" aria-label="Reproduciraj"><svg id="icP" width="22" height="22" viewBox="0 0 24 24" fill="currentColor"><path d="M7 4v16l13-8z"/></svg></button>
+      <input type="range" id="seek" min="0" max="1000" value="0" aria-label="Pozicija">
+      <span id="tm">0:00 / 0:00</span>
+    </div>
+    <div class="opts">
+      <select id="oTr" aria-label="Prijelaz na rezu"><option value="zoom">Rez: zoom</option><option value="fade">Rez: pretapanje</option><option value="cut">Rez: čisti</option></select>
+      <button id="oSil" class="on">Skrati tišine</button>
+      <button id="oEnh" class="on">Poboljšaj zvuk</button>
+      <button id="oCap" class="on">Titlovi</button>
+      <select id="oFmt" aria-label="Format"><option value="orig">Format: original</option><option value="9x16">9:16 Reels</option><option value="4x5">4:5 objava</option><option value="1x1">1:1</option><option value="16x9">16:9 portal</option></select>
+      <select id="oCapL" class="hide" aria-label="Jezik titlova"><option value="orig">Titlovi: original</option><option value="hr">Titlovi: hrvatski</option></select>
+    </div>
+  </div>
+
+  <style>
+  #tx{padding:12px 16px 140px}
+  .spk{display:flex;gap:8px;flex-wrap:wrap;margin-bottom:12px}
+  .chip{display:flex;align-items:center;gap:6px;background:var(--pan);border:1px solid var(--line);border-radius:22px;padding:4px 4px 4px 12px}
+  .chip i{width:10px;height:10px;border-radius:50%}
+  .chip span{font-weight:600;font-size:14px;cursor:pointer}
+  .chip button{min-height:36px;font-size:13px;border-radius:18px;padding:0 10px}
+  .tools{display:flex;gap:8px;flex-wrap:wrap;margin-bottom:14px}
+  .tools button{font-size:14px;min-height:40px}
+  .para{margin:0 0 16px}
+  .para h4{margin:0 0 4px;font-size:12px;font-weight:600;color:var(--mut);display:flex;gap:8px;align-items:center}
+  .para h4 i{width:8px;height:8px;border-radius:50%}
+  .ptx{font-size:18px;line-height:1.75}
+  .w{border-radius:5px;padding:1px 1px;cursor:pointer}
+  .w.d{color:var(--del);text-decoration:line-through}
+  .w.f{color:var(--del);text-decoration:line-through dashed}
+  .w.m{background:#3b82f622;color:#9cc2ff}
+  .w.s{background:var(--sel);outline:1px solid var(--acc)}
+  .w.c{box-shadow:inset 0 -3px 0 var(--acc)}
+  .w.lo{text-decoration:underline wavy #e3b341 1px;text-underline-offset:4px}
+  .trl{font-size:15px;color:#c9d3e3;font-style:italic;border-left:3px solid var(--line);padding-left:10px;margin-top:6px}
+  .leg{display:flex;gap:14px;flex-wrap:wrap;font-size:12px;color:var(--mut);margin:-4px 0 12px}
+  .leg b{font-weight:500;padding:0 4px;border-radius:4px}
+  </style>
+  <div id="tx">
+    <div class="spk" id="spk"></div>
+    <div class="tools">
+      <button id="bFil">Ukloni poštapalice</button>
+      <button id="bDict">Primijeni rječnik imena</button>
+      <button id="bTr" class="hide">Prevedi na hrvatski</button>
+      <button id="bReset">Vrati sve</button>
+    </div>
+    <div class="leg"><span><b style="text-decoration:line-through">izrezano</b></span><span><b style="background:#3b82f622;color:#9cc2ff">kartica (utišano)</b></span><span><b style="text-decoration:underline wavy #e3b341">provjeri</b></span><span>Dodirni riječ, pa drugu za raspon</span></div>
+    <div id="paras"></div>
+  </div>
+</section>
+
+<style>
+.dock{position:fixed;left:0;right:0;bottom:0;z-index:30;background:#0e1116f2;backdrop-filter:blur(8px);border-top:1px solid var(--line);padding:10px 12px;padding-bottom:max(10px,env(safe-area-inset-bottom));display:flex;gap:8px;justify-content:center}
+.dock button{flex:1;max-width:220px;font-size:15px}
+#selBar{flex-wrap:wrap}
+#selInfo{flex-basis:100%;text-align:center;font-size:13px;color:var(--mut);margin-bottom:2px}
+</style>
+<div class="dock hide" id="mainBar">
+  <button id="bPost">Tekst za objavu</button>
+  <button id="bSrt">Titlovi .srt</button>
+  <button id="bExp" class="pri">Izvezi video</button>
+</div>
+<div class="dock hide" id="selBar">
+  <div id="selInfo"></div>
+  <button id="sCut">Izreži</button>
+  <button id="sKeep">Vrati</button>
+  <button id="sMute">Kartica</button>
+  <button id="sEdit">Ispravi</button>
+  <button id="sX" class="ib" aria-label="Poništi odabir">✕</button>
+</div>
+
+<style>
+.ov{position:fixed;inset:0;background:#000a;z-index:50;display:grid;place-items:end center}
+@media(min-width:700px){.ov{place-items:center}}
+.sh{background:var(--pan);border:1px solid var(--line);border-radius:20px 20px 0 0;width:min(560px,100%);max-height:90vh;overflow:auto;padding:18px 16px;padding-bottom:max(18px,env(safe-area-inset-bottom))}
+@media(min-width:700px){.sh{border-radius:20px}}
+.sh h3{font-size:22px;margin-bottom:12px}
+.sh .f{margin-bottom:12px}
+.sh .acts{display:flex;gap:8px;margin-top:14px}
+.sh .acts button{flex:1}
+.post{background:var(--pan2);border-radius:12px;padding:12px;margin-bottom:10px;white-space:pre-wrap}
+.post button{margin-top:8px;min-height:36px;font-size:14px}
+#toast{position:fixed;left:50%;bottom:90px;transform:translateX(-50%);background:#eef1f5;color:#0e1116;padding:10px 16px;border-radius:12px;font-weight:600;z-index:60;font-size:14px;max-width:90vw;text-align:center}
+#expV{width:100%;max-height:50vh;background:#000;border-radius:12px;margin-top:10px}
+</style>
+<div class="ov hide" id="ovSet"><div class="sh">
+  <h3>Postavke</h3>
+  <div class="f"><p class="lbl">Gemini API ključ (besplatan: <a href="https://aistudio.google.com/apikey" target="_blank" rel="noopener" style="color:#ffb27a">aistudio.google.com/apikey</a>)</p><input id="cKey" type="password" autocomplete="off" placeholder="AIza…"></div>
+  <div class="f"><p class="lbl">Rječnik imena (jedno ime ili pojam po retku)</p><textarea id="cDict" rows="6" placeholder="Mario Šitum&#10;Dinamo&#10;Hajduk"></textarea><p class="note">Ispravlja imena nakon transkripcije, uključujući padeže (Situma → Šituma). Kad ručno ispraviš ime, samo se doda ovdje.</p></div>
+  <div class="row f">
+    <div><p class="lbl">Boja titlova i kartice</p><input id="cAcc" type="color" value="#ffd400" style="padding:4px"></div>
+    <div><p class="lbl">Stil titlova</p><select id="cCapS"><option value="up">VELIKA SLOVA</option><option value="nor">Normalna slova</option></select></div>
+  </div>
+  <details class="f"><summary class="note" style="cursor:pointer">Napredno (modeli)</summary>
+    <div class="row" style="margin-top:8px"><div><p class="lbl">Model za transkripciju</p><input id="cModel" value="gemini-transcribe-1"></div><div><p class="lbl">Model za tekst i prijevod</p><input id="cFlash" value="gemini-flash-latest"></div></div>
+  </details>
+  <div class="acts"><button id="cX">Odustani</button><button id="cOk" class="pri">Spremi</button></div>
+</div></div>
+
+<div class="ov hide" id="ovEdit"><div class="sh">
+  <h3>Ispravi tekst</h3>
+  <textarea id="eTxt" rows="3"></textarea>
+  <p class="note">Mijenja tekst i titlove. Rezovi i vrijeme ostaju isti.</p>
+  <div class="acts"><button id="eX">Odustani</button><button id="eOk" class="pri">Spremi</button></div>
+</div></div>
+
+<div class="ov hide" id="ovName"><div class="sh">
+  <h3>Ime govornika</h3>
+  <input id="nTxt" placeholder="npr. Mario Šitum">
+  <div class="acts"><button id="nX">Odustani</button><button id="nOk" class="pri">Spremi</button></div>
+</div></div>
+
+<div class="ov hide" id="ovPost"><div class="sh">
+  <h3>Tekst za objavu</h3>
+  <div id="posts"><p class="note">Pišem prijedloge…</p></div>
+  <div class="acts"><button id="pAgain">Novi prijedlozi</button><button id="pX" class="pri">Zatvori</button></div>
+</div></div>
+
+<div class="ov hide" id="ovExp"><div class="sh">
+  <h3 id="xTitle">Izvoz videa</h3>
+  <div id="xRun"><p class="note">Video se snima u stvarnom vremenu, pa traje koliko i montirana izjava. Ne zaključavaj ekran i ne mijenjaj karticu.</p><div class="bar"><i id="xB"></i></div><p id="xT" class="note">0%</p></div>
+  <div id="xDone" class="hide"><video id="expV" controls playsinline></video><p class="note" id="xInfo"></p>
+    <div class="acts"><button id="xShare">Podijeli / spremi</button><a id="xDl" download><button class="pri" style="width:100%">Preuzmi</button></a></div></div>
+  <div class="acts"><button id="xX">Zatvori</button></div>
+</div></div>
+
+<div id="toast" class="hide"></div>
+<video id="vid" playsinline preload="auto" style="position:fixed;left:0;top:0;width:2px;height:2px;opacity:.01;pointer-events:none"></video>
+
+<script>
+{
+const $=i=>document.getElementById(i);
+const API='https://generativelanguage.googleapis.com/v1beta';
+const V=$('vid'),C=$('cv'),X=C.getContext('2d');
+const sleep=ms=>new Promise(r=>setTimeout(r,ms));
+const esc=s=>String(s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const fmt=t=>{t=Math.max(0,t||0);const m=Math.floor(t/60),s=Math.floor(t%60);return m+':'+String(s).padStart(2,'0')};
+const COLORS=['#ff7a1a','#3b82f6','#22c55e','#e879f9','#facc15','#14b8a6','#f87171','#a78bfa'];
+
+// ---------- postavke ----------
+let cfg={key:'',dict:'',acc:'#ffd400',capS:'up',model:'gemini-transcribe-1',flash:'gemini-flash-latest'};
+try{Object.assign(cfg,JSON.parse(localStorage.getItem('izjave:cfg')||'{}'))}catch(e){}
+const saveCfg=()=>{try{localStorage.setItem('izjave:cfg',JSON.stringify(cfg))}catch(e){}};
+function toast(m,ms=2600){const t=$('toast');t.textContent=m;t.classList.remove('hide');clearTimeout(toast.h);toast.h=setTimeout(()=>t.classList.add('hide'),ms)}
+const open=id=>$(id).classList.remove('hide'),close=id=>$(id).classList.add('hide');
+$('bSet').onclick=()=>{$('cKey').value=cfg.key;$('cDict').value=cfg.dict;$('cAcc').value=cfg.acc;$('cCapS').value=cfg.capS;$('cModel').value=cfg.model;$('cFlash').value=cfg.flash;open('ovSet')};
+$('cX').onclick=()=>close('ovSet');
+$('cOk').onclick=()=>{cfg.key=$('cKey').value.trim();cfg.dict=$('cDict').value;cfg.acc=$('cAcc').value;cfg.capS=$('cCapS').value;cfg.model=$('cModel').value.trim()||'gemini-transcribe-1';cfg.flash=$('cFlash').value.trim()||'gemini-flash-latest';saveCfg();close('ovSet');$('keyWarn').classList.toggle('hide',!!cfg.key);draw();toast('Spremljeno')};
+$('keyWarn').classList.toggle('hide',!!cfg.key);
+
+// ---------- stanje ----------
+const S={file:null,words:[],spk:{},lang:'hr-HR',tr:null,opts:{tr:'zoom',sil:true,enh:true,cap:true,fmt:'orig',capL:'orig'},sel:null};
+const pkey=()=>S.file?'izjave:p:'+S.file.name+':'+S.file.size:'';
+function saveProj(){if(!S.file)return;try{localStorage.setItem(pkey(),JSON.stringify({words:S.words,spk:S.spk,lang:S.lang,tr:S.tr,opts:S.opts}))}catch(e){}}
+const hist=[];function snap(){hist.push(JSON.stringify(S.words));if(hist.length>60)hist.shift()}
+
+// ---------- upload ----------
+const drop=$('drop');
+['dragenter','dragover'].forEach(e=>drop.addEventListener(e,ev=>{ev.preventDefault();drop.classList.add('over')}));
+['dragleave','drop'].forEach(e=>drop.addEventListener(e,ev=>{ev.preventDefault();drop.classList.remove('over')}));
+drop.addEventListener('drop',ev=>{const f=ev.dataTransfer.files[0];if(f)loadFile(f)});
+$('fIn').onchange=e=>{const f=e.target.files[0];if(f)loadFile(f);e.target.value=''};
+$('bNew').onclick=()=>{stopPlay();$('ed').classList.add('hide');$('mainBar').classList.add('hide');$('selBar').classList.add('hide');$('start').classList.remove('hide');$('bNew').classList.add('hide');$('prog').classList.add('hide')};
+
+function prog(t,p,err){$('prog').classList.remove('hide');$('progT').textContent=t;$('progB').style.width=(p*100)+'%';$('progE').textContent=err||''}
+
+async function loadFile(f){
+  S.file=f;S.lang=$('lang').value;
+  if(V.src)URL.revokeObjectURL(V.src);
+  V.src=URL.createObjectURL(f);
+  await new Promise((r,j)=>{V.onloadedmetadata=r;V.onerror=()=>j(Error('Preglednik ne može otvoriti ovaj video.'))}).catch(e=>{prog('Greška',0,e.message);throw e});
+  S.dur=V.duration;S.vw=V.videoWidth;S.vh=V.videoHeight;
+  let saved=null;try{saved=JSON.parse(localStorage.getItem(pkey())||'null')}catch(e){}
+  if(saved&&saved.words&&saved.words.length){Object.assign(S,{words:saved.words,spk:saved.spk,lang:saved.lang,tr:saved.tr||null});Object.assign(S.opts,saved.opts||{});toast('Vraćen ranije uređeni transkript');enterEditor();return}
+  if(!cfg.key){$('keyWarn').classList.remove('hide');prog('Nedostaje API ključ',0,'Upiši ključ u Postavkama pa ponovno odaberi video.');return}
+  try{
+    prog('Izdvajam zvuk…',.08);
+    const wav=await extractAudio(f);
+    prog('Šaljem zvuk na Gemini…',.3);
+    const gf=await gUpload(wav,'audio/wav');
+    prog('Transkribiram… (obično 10–40 s)',.55);
+    const words=await transcribe(gf);
+    prog('Gotovo',1);
+    setWords(words);
+    enterEditor();
+  }catch(e){console.error(e);prog('Nije uspjelo',0,e.message||String(e))}
+}
+
+async function extractAudio(f){
+  const buf=await f.arrayBuffer();
+  const ac=new (window.AudioContext||window.webkitAudioContext)();
+  const ab=await new Promise((res,rej)=>{const p=ac.decodeAudioData(buf,res,rej);if(p&&p.then)p.then(res,rej)});
+  ac.close&&ac.close();
+  let rate=16000,out;
+  for(const r of [16000,22050,24000]){try{const oc=new OfflineAudioContext(1,Math.ceil(ab.duration*r),r);const s=oc.createBufferSource();s.buffer=ab;s.connect(oc.destination);s.start();out=await oc.startRendering();rate=r;break}catch(e){}}
+  if(!out)throw Error('Ne mogu pretvoriti zvuk u ovom pregledniku.');
+  const d=out.getChannelData(0),n=d.length,b=new ArrayBuffer(44+n*2),v=new DataView(b);
+  const ws=(o,s)=>{for(let i=0;i<s.length;i++)v.setUint8(o+i,s.charCodeAt(i))};
+  ws(0,'RIFF');v.setUint32(4,36+n*2,true);ws(8,'WAVE');ws(12,'fmt ');v.setUint32(16,16,true);v.setUint16(20,1,true);v.setUint16(22,1,true);v.setUint32(24,rate,true);v.setUint32(28,rate*2,true);v.setUint16(32,2,true);v.setUint16(34,16,true);ws(36,'data');v.setUint32(40,n*2,true);
+  for(let i=0;i<n;i++){const x=Math.max(-1,Math.min(1,d[i]));v.setInt16(44+i*2,x<0?x*32768:x*32767,true)}
+  return new Blob([b],{type:'audio/wav'});
+}
+
+// ---------- Gemini ----------
+const H=()=>({'x-goog-api-key':cfg.key,'Content-Type':'application/json'});
+async function apiErr(r){let t='';try{const j=await r.json();t=j.error?.message||JSON.stringify(j)}catch(e){t=await r.text().catch(()=>'')}const e=Error('Gemini ('+r.status+'): '+t);e.status=r.status;return e}
+async function gUpload(blob,mime){
+  const r1=await fetch('https://generativelanguage.googleapis.com/upload/v1beta/files',{method:'POST',headers:{'x-goog-api-key':cfg.key,'X-Goog-Upload-Protocol':'resumable','X-Goog-Upload-Command':'start','X-Goog-Upload-Header-Content-Length':String(blob.size),'X-Goog-Upload-Header-Content-Type':mime,'Content-Type':'application/json'},body:JSON.stringify({file:{display_name:'izjava'}})});
+  if(!r1.ok)throw await apiErr(r1);
+  const url=r1.headers.get('x-goog-upload-url');if(!url)throw Error('Gemini nije vratio adresu za upload.');
+  const r2=await fetch(url,{method:'POST',headers:{'X-Goog-Upload-Offset':'0','X-Goog-Upload-Command':'upload, finalize'},body:blob});
+  if(!r2.ok)throw await apiErr(r2);
+  let f=(await r2.json()).file;
+  for(let i=0;i<40&&f.state==='PROCESSING';i++){await sleep(1500);const r=await fetch(API+'/'+f.name,{headers:{'x-goog-api-key':cfg.key}});if(r.ok)f=await r.json()}
+  if(f.state==='FAILED')throw Error('Gemini nije uspio obraditi zvuk.');
+  return f;
+}
+async function interact(body){
+  const r=await fetch(API+'/interactions',{method:'POST',headers:H(),body:JSON.stringify(body)});
+  if(!r.ok)throw await apiErr(r);
+  let j=await r.json();
+  for(let i=0;i<120&&j.status&&/progress|pending|running|queued|processing/i.test(j.status);i++){await sleep(1500);const q=await fetch(API+'/interactions/'+encodeURIComponent(j.id),{headers:H()});if(!q.ok)throw await apiErr(q);j=await q.json()}
+  if(j.status&&/fail|error|cancel/i.test(j.status))throw Error('Transkripcija nije uspjela: '+(j.error?.message||j.status));
+  return j;
+}
+const secs=v=>v==null?NaN:typeof v==='number'?v:typeof v==='string'?parseFloat(v):(+v.seconds||0)+(+v.nanos||0)/1e9;
+function collect(o,out){if(!o||typeof o!=='object')return out;if(Array.isArray(o)){o.forEach(x=>collect(x,out));return out}if(o.type==='word_info'||(o.start_offset!=null&&o.end_offset!=null&&o.text!=null))out.push(o);for(const k in o)if(o[k]&&typeof o[k]==='object')collect(o[k],out);return out}
+async function transcribe(gf){
+  const models=[...new Set([cfg.model,'gemini-transcribe-1','gemini-3.5-transcribe'])];
+  let last;
+  for(const model of models){
+    for(const diar of [true,false]){
+      const mode={type:'verbatim',timestamp_granularities:['word']};if(diar)mode.diarization_mode='speaker';
+      const tc={mode};if(S.lang)tc.language_codes=[S.lang];
+      try{
+        const j=await interact({model,input:[{type:'audio',uri:gf.uri,mime_type:gf.mimeType||'audio/wav'}],generation_config:{transcription_config:tc}});
+        const ann=collect(j.steps||j.outputs||j,[]);
+        const words=ann.map(a=>({t:String(a.text).trim(),s:secs(a.start_offset??a.start_time??a.startOffset),e:secs(a.end_offset??a.end_time??a.endOffset),sp:a.speaker||a.speaker_id||'spk_1',c:a.confidence})).filter(w=>w.t&&isFinite(w.s)&&isFinite(w.e));
+        if(words.length)return words;
+        last=Error('Gemini je vratio tekst bez vremenskih oznaka riječi.\n'+(j.output_text||'').slice(0,400));
+      }catch(e){last=e;if(e.status===404||/not found|not supported|unknown model|invalid model/i.test(e.message))break;if(e.status===401||e.status===403||e.status===429)throw e}
+    }
+  }
+  throw last||Error('Transkripcija nije uspjela.');
+}
+async function flash(prompt){
+  const models=[...new Set([cfg.flash,'gemini-flash-latest','gemini-2.5-flash'])];let last;
+  for(const m of models){
+    try{const r=await fetch(API+'/models/'+m+':generateContent',{method:'POST',headers:H(),body:JSON.stringify({contents:[{role:'user',parts:[{text:prompt}]}],generationConfig:{responseMimeType:'application/json',temperature:.7}})});
+      if(!r.ok)throw await apiErr(r);const j=await r.json();const t=(j.candidates?.[0]?.content?.parts||[]).map(p=>p.text||'').join('');return JSON.parse(t.replace(/^```json|```$/g,'').trim())}
+    catch(e){last=e;if(e.status===401||e.status===403||e.status===429)throw e}
+  }
+  throw last;
+}
+
+// ---------- riječi, govornici, rječnik ----------
+function setWords(ws){
+  ws.sort((a,b)=>a.s-b.s);
+  S.words=ws.map(w=>({t:w.t,s:w.s,e:Math.max(w.e,w.s+.05),sp:w.sp,del:0,m:0,lo:w.c!=null&&w.c<.6?1:0}));
+  const tot={};S.words.forEach(w=>tot[w.sp]=(tot[w.sp]||0)+(w.e-w.s));
+  const ids=Object.keys(tot).sort((a,b)=>tot[b]-tot[a]);
+  S.spk={};ids.forEach((id,i)=>S.spk[id]={n:ids.length>1&&i===ids.length-1?'Novinar':(ids.length>1?'Govornik '+(i+1):'Govornik'),col:COLORS[i%8],q:0});
+  S.tr=null;hist.length=0;
+  const n=applyDict(false);if(n)toast('Rječnik ispravio '+n+' riječi');
+  saveProj();
+}
+const norm=s=>s.normalize('NFD').replace(/[\u0300-\u036f]/g,'').replace(/đ/g,'d').replace(/Đ/g,'D').toLowerCase();
+function lev(a,b){if(Math.abs(a.length-b.length)>1)return 9;const d=[...Array(b.length+1).keys()];for(let i=1;i<=a.length;i++){let p=d[0];d[0]=i;for(let j=1;j<=b.length;j++){const t=d[j];d[j]=Math.min(d[j]+1,d[j-1]+1,p+(a[i-1]===b[j-1]?0:1));p=t}}return d[b.length]}
+function dictTokens(){const m=new Map();cfg.dict.split(/\n/).forEach(l=>l.split(/[\s,;]+/).forEach(t=>{t=t.trim();if(t.length>=3)m.set(norm(t),t)}));return m}
+function applyDict(render=true){
+  const D=dictTokens();let n=0;if(!D.size)return 0;
+  for(const w of S.words){
+    const m=w.t.match(/^([^\p{L}\p{N}]*)([\p{L}\p{N}'’-]+)([^\p{L}\p{N}]*)$/u);if(!m)continue;
+    const core=m[2],nc=norm(core);let rep=null;
+    for(const [k,f] of D){
+      if(nc===k){rep=f;break}
+      if(k.length>=4&&nc.startsWith(k)&&nc.length-k.length<=3){rep=f+core.slice(k.length);break}
+      if(k.length>=5&&lev(nc,k)<=1){rep=f;break}
+    }
+    if(rep&&rep!==core){w.t=m[1]+rep+m[3];n++}
+  }
+  if(render){renderTx();saveProj()}
+  return n;
+}
+function learn(txt){
+  const D=dictTokens();const add=[];
+  txt.split(/\s+/).forEach(t=>{t=t.replace(/[^\p{L}\p{N}'’-]/gu,'');if(t.length>=3&&/^\p{Lu}/u.test(t)&&!D.has(norm(t)))add.push(t)});
+  if(add.length){cfg.dict=(cfg.dict.trim()?cfg.dict.trim()+'\n':'')+add.join('\n');saveCfg();toast('Dodano u rječnik: '+add.join(', '))}
+}
+const FILL=new Set(['ovaj','ovoga','znači','znaci','ono','e','ee','eee','eeee','eh','ehm','hm','hmm','mhm','mm','mmm','aa','aaa','ah','um','uh','uhm','erm','er']);
+const bare=t=>norm(t).replace(/[^a-z0-9]/g,'');
+
+// ---------- montaža: segmenti ----------
+let R=[],CH=[],TOT=0;
+function build(){
+  const W=S.words,out=[],PAD=.1,GAP=.7,KEEP=.15;
+  const endAt=k=>{const nx=W[k+1];return nx?Math.max(W[k].e,Math.min(W[k].e+PAD,nx.s)):Math.min(S.dur,W[k].e+PAD)};
+  const startAt=k=>{const pv=W[k-1];return pv?Math.min(W[k].s,Math.max(W[k].s-PAD,pv.e)):Math.max(0,W[k].s-PAD)};
+  let cur=null,p=-1;
+  for(let i=0;i<W.length;i++){
+    const w=W[i];if(w.del)continue;const m=!!w.m;
+    if(!cur)cur={s:startAt(i),m,w:[i]};
+    else{
+      const gap=w.s-W[p].e;
+      if(i!==p+1){cur.e=endAt(p);out.push(cur);cur={s:startAt(i),m,w:[i]}}
+      else if(S.opts.sil&&gap>GAP){cur.e=W[p].e+KEEP;out.push(cur);cur={s:w.s-KEEP,m,w:[i]}}
+      else if(m!==cur.m){const mid=(W[p].e+w.s)/2;cur.e=mid;out.push(cur);cur={s:mid,m,w:[i],cont:1}}
+      else cur.w.push(i);
+    }
+    p=i;
+  }
+  if(cur){cur.e=endAt(p);out.push(cur)}
+  out.forEach(r=>{if(r.e<=r.s)r.e=r.s+.05});
+  R=out;TOT=R.reduce((a,r)=>a+r.e-r.s,0);
+  R.forEach(r=>{if(r.m)r.txt=r.w.map(i=>W[i].t).filter(Boolean).join(' ')});
+  buildCaps();
+}
+function buildCaps(){
+  CH=[];const W=S.words;
+  R.forEach((r,ri)=>{if(r.m)return;let c=null;
+    r.w.forEach(i=>{const w=W[i];if(!w.t)return;
+      if(c&&(c.i.length>=5||c.len+w.t.length>30||w.s-W[c.i[c.i.length-1]].e>.6)){CH.push(c);c=null}
+      if(!c)c={i:[],len:0,r:ri,s:w.s};
+      c.i.push(i);c.len+=w.t.length+1;c.e=w.e;
+      if(/[.!?…]$/.test(w.t)){CH.push(c);c=null}});
+    if(c)CH.push(c)});
+  if(S.opts.capL==='hr'&&S.tr){
+    const HC=[];
+    paras().forEach((pp,pi)=>{const t=S.tr[pi];if(!t)return;const kept=pp.idx.filter(i=>!W[i].del&&!W[i].m);if(!kept.length)return;
+      const toks=t.split(/\s+/).filter(Boolean),n=toks.length;const times=kept.map(i=>[W[i].s,W[i].e]);
+      const tt=k=>{const pos=k/n*kept.length,j=Math.min(kept.length-1,Math.floor(pos));return times[j][0]+(times[j][1]-times[j][0])*(pos-j)};
+      for(let k=0;k<n;k+=5){HC.push({tx:toks.slice(k,k+5).join(' '),s:tt(k),e:k+5>=n?times[times.length-1][1]:tt(k+5)})}});
+    CH=HC;
+  }
+}
+const outAt=(ri,t)=>{let o=0;for(let k=0;k<ri;k++)o+=R[k].e-R[k].s;return o+Math.max(0,Math.min(t,R[ri].e)-R[ri].s)};
+
+// ---------- zvuk ----------
+let AC,src,gEnv,enhIn,enhOut,toSpk=true,dest;
+function audio(){
+  if(AC){AC.state==='suspended'&&AC.resume();return}
+  AC=new (window.AudioContext||window.webkitAudioContext)();
+  src=AC.createMediaElementSource(V);
+  const hp=AC.createBiquadFilter();hp.type='highpass';hp.frequency.value=90;
+  const pk=AC.createBiquadFilter();pk.type='peaking';pk.frequency.value=3000;pk.Q.value=1;pk.gain.value=3;
+  const cp=AC.createDynamicsCompressor();cp.threshold.value=-26;cp.knee.value=10;cp.ratio.value=3.5;cp.attack.value=.005;cp.release.value=.2;
+  const mk=AC.createGain();mk.gain.value=1.7;
+  hp.connect(pk);pk.connect(cp);cp.connect(mk);enhIn=hp;enhOut=mk;
+  gEnv=AC.createGain();gEnv.gain.value=0;
+  gEnv.connect(AC.destination);
+  route();
+}
+function route(){if(!AC)return;try{src.disconnect()}catch(e){}try{enhOut.disconnect()}catch(e){}
+  if(S.opts.enh){src.connect(enhIn);enhOut.connect(gEnv)}else src.connect(gEnv)}
+function gainTo(v,tc){if(!gEnv)return;const n=AC.currentTime;gEnv.gain.cancelScheduledValues(n);gEnv.gain.setValueAtTime(gEnv.gain.value,n);gEnv.gain.setTargetAtTime(v,n,tc)}
+
+// ---------- crtanje ----------
+const FR=document.createElement('canvas'),PF=document.createElement('canvas'),SM1=document.createElement('canvas'),SM2=document.createElement('canvas');
+function outSize(){
+  const a={orig:null,'9x16':[1080,1920],'4x5':[1080,1350],'1x1':[1080,1080],'16x9':[1920,1080]}[S.opts.fmt];
+  if(a)return a;let w=S.vw||576,h=S.vh||1024;const k=Math.min(1,1920/Math.max(w,h));return [Math.round(w*k/2)*2,Math.round(h*k/2)*2];
+}
+function sizeCanvas(){const [w,h]=outSize();if(C.width!==w||C.height!==h){C.width=w;C.height=h}[FR,PF].forEach(c=>{c.width=w;c.height=h})}
+const P={i:0,on:false,exp:false,busy:false,cut:0,ts:0,fs:0,fz:false,fade:false};
+function drawVideo(ctx,z){
+  const W=C.width,Hh=C.height,vw=S.vw||W,vh=S.vh||Hh;
+  const s=Math.max(W/vw,Hh/vh)*z,dw=vw*s,dh=vh*s;
+  ctx.drawImage(V,(W-dw)/2,(Hh-dh)*.42,dw,dh);
+}
+function freeze(){
+  const W=C.width,Hh=C.height,f=FR.getContext('2d');
+  f.drawImage(C,0,0);drawVideo(f,1.06);
+  SM1.width=Math.max(8,W>>3);SM1.height=Math.max(8,Hh>>3);SM2.width=Math.max(4,W>>5);SM2.height=Math.max(4,Hh>>5);
+  const a=SM1.getContext('2d'),b=SM2.getContext('2d');
+  a.imageSmoothingQuality=b.imageSmoothingQuality=f.imageSmoothingQuality='high';
+  a.drawImage(FR,0,0,SM1.width,SM1.height);b.drawImage(SM1,0,0,SM2.width,SM2.height);a.drawImage(SM2,0,0,SM1.width,SM1.height);
+  f.drawImage(SM1,0,0,W,Hh);f.fillStyle='rgba(8,10,14,.45)';f.fillRect(0,0,W,Hh);
+  P.fz=true;
+}
+function wrap(ctx,txt,maxW){const out=[];let line='';txt.split(/\s+/).forEach(w=>{const t=line?line+' '+w:w;if(ctx.measureText(t).width>maxW&&line){out.push(line);line=w}else line=t});if(line)out.push(line);return out}
+function rr(ctx,x,y,w,h,r){ctx.beginPath();ctx.moveTo(x+r,y);ctx.arcTo(x+w,y,x+w,y+h,r);ctx.arcTo(x+w,y+h,x,y+h,r);ctx.arcTo(x,y+h,x,y,r);ctx.arcTo(x,y,x+w,y,r);ctx.closePath()}
+function drawCard(txt,age){
+  const W=C.width,Hh=C.height,u=Math.min(W,Hh);
+  const p=Math.min(1,age/320),e=1-Math.pow(1-p,3);
+  let fs=u*.068,lines;const bw=Math.min(W*.86,u*1.1);
+  for(let k=0;k<6;k++){X.font=`700 ${fs}px Outfit, Inter, sans-serif`;lines=wrap(X,txt,bw-fs*1.6);if(lines.length*fs*1.28<Hh*.5)break;fs*=.88}
+  const lh=fs*1.28,bh=lines.length*lh+fs*1.5,x=(W-bw)/2,y=(Hh-bh)/2+(1-e)*u*.04;
+  X.save();X.globalAlpha=e;X.shadowColor='rgba(0,0,0,.35)';X.shadowBlur=u*.04;X.shadowOffsetY=u*.01;
+  X.fillStyle='#fff';rr(X,x,y,bw,bh,fs*.55);X.fill();X.shadowColor='transparent';
+  X.fillStyle=cfg.acc;rr(X,x,y,bw,fs*.22,fs*.11);X.fill();X.fillRect(x+fs*.2,y+fs*.11,bw-fs*.4,fs*.11);
+  X.fillStyle='#10141c';X.textAlign='center';X.textBaseline='middle';
+  lines.forEach((l,k)=>X.fillText(l,W/2,y+fs*.8+lh*k+lh/2));
+  X.restore();
+}
+function drawCaps(t){
+  if(!S.opts.cap)return;const W=C.width,Hh=C.height,u=Math.min(W,Hh);
+  const c=CH.find(c=>t>=c.s-.05&&t<=c.e+.25);if(!c)return;
+  const up=cfg.capS==='up',tf=s=>up?s.toLocaleUpperCase('hr'):s;
+  const fs=u*.064;X.font=`800 ${fs}px Outfit, Inter, sans-serif`;X.textBaseline='middle';X.lineJoin='round';
+  const toks=c.tx!=null?c.tx.split(/\s+/).map(x=>({t:tf(x),a:false})):c.i.map(i=>({t:tf(S.words[i].t),a:t>=S.words[i].s&&t<=S.words[i].e+.08}));
+  const sp=X.measureText(' ').width,maxW=W*.86,lines=[[]];let lw=0;
+  toks.forEach(k=>{k.w=X.measureText(k.t).width;if(lw+k.w>maxW&&lines[lines.length-1].length){lines.push([]);lw=0}lines[lines.length-1].push(k);lw+=k.w+sp});
+  const lh=fs*1.18,y0=Hh*.76-(lines.length-1)*lh/2;
+  lines.forEach((L,li)=>{const tw=L.reduce((a,k)=>a+k.w,0)+sp*(L.length-1);let x=(W-tw)/2;const y=y0+li*lh;
+    L.forEach(k=>{X.lineWidth=fs*.2;X.strokeStyle='rgba(0,0,0,.85)';X.textAlign='left';X.strokeText(k.t,x,y);X.fillStyle=k.a?cfg.acc:'#fff';X.fillText(k.t,x,y);x+=k.w+sp})});
+}
+function draw(){
+  if(!S.vw)return;const W=C.width,Hh=C.height,now=performance.now();const r=R[P.i];
+  X.fillStyle='#000';X.fillRect(0,0,W,Hh);
+  if(r&&r.m){if(!P.fz)freeze();X.drawImage(FR,0,0);drawCard(r.txt||'',now-P.fs)}
+  else{drawVideo(X,S.opts.tr==='zoom'&&P.cut%2?1.08:1);drawCaps(V.currentTime)}
+  if(S.opts.tr==='fade'&&P.ts&&now-P.ts<240){X.globalAlpha=1-(now-P.ts)/240;X.drawImage(PF,0,0);X.globalAlpha=1}
+}
+
+// ---------- reprodukcija ----------
+function seekTo(t){return new Promise(res=>{if(Math.abs(V.currentTime-t)<.02)return res();const f=()=>{V.removeEventListener('seeked',f);res()};V.addEventListener('seeked',f);V.currentTime=t;setTimeout(f,3000)})}
+function enterSeg(i){P.i=i;P.fs=performance.now();P.fz=false;P.fade=false;const r=R[i];gainTo(r.m?0:1,r.m?.05:.012)}
+async function startPlay(fromIdx=0,fromT=null){
+  audio();build();if(!R.length){toast('Sve je izrezano');return}
+  sizeCanvas();P.on=true;P.cut=0;P.ts=0;
+  const i=Math.min(fromIdx,R.length-1);await seekTo(fromT!=null?fromT:R[i].s);
+  enterSeg(i);try{await V.play()}catch(e){P.on=false;toast('Dodirni ponovno za reprodukciju');return}
+  setIcon();requestAnimationFrame(tick);
+}
+function stopPlay(){P.on=false;V.pause();gainTo(0,.01);setIcon()}
+async function advance(){
+  P.busy=true;const n=P.i+1;
+  if(n>=R.length){P.on=false;V.pause();gainTo(0,.01);P.busy=false;setIcon();if(P.exp)finishExport();return}
+  if(R[n].cont&&Math.abs(R[n].s-V.currentTime)<.25){enterSeg(n);P.busy=false;return}
+  const pc=PF.getContext('2d');pc.drawImage(C,0,0);
+  if(P.exp&&rec&&rec.state==='recording')try{rec.pause()}catch(e){}
+  V.pause();await seekTo(R[n].s);P.cut++;enterSeg(n);
+  if(P.exp&&rec&&rec.state==='paused')try{rec.resume()}catch(e){}
+  P.ts=performance.now();
+  try{await V.play()}catch(e){}
+  P.busy=false;
+}
+let lastCur=-1;
+function tick(){
+  if(!P.on)return;
+  const r=R[P.i],t=V.currentTime;
+  if(!P.busy){
+    const nx=R[P.i+1];
+    if(!P.fade&&t>=r.e-.05&&!(nx&&nx.cont)){gainTo(0,.012);P.fade=true}
+    if(t>=r.e||V.ended)advance();
+  }
+  draw();
+  const o=outAt(P.i,t);
+  if(P.exp){const p=TOT?o/TOT:0;$('xB').style.width=(p*100)+'%';$('xT').textContent=Math.round(p*100)+'% · '+fmt(o)+' / '+fmt(TOT)}
+  else{$('tm').textContent=fmt(o)+' / '+fmt(TOT);if(!seeking)$('seek').value=TOT?Math.round(o/TOT*1000):0;markCur(t)}
+  requestAnimationFrame(tick);
+}
+function markCur(t){let k=-1;const r=R[P.i];if(r)for(const i of r.w){const w=S.words[i];if(t>=w.s-.02&&t<=w.e+.05){k=i;break}}
+  if(k===lastCur)return;const pe=document.querySelector('.w.c');if(pe)pe.classList.remove('c');if(k>=0){const el=document.querySelector('.w[data-i="'+k+'"]');if(el)el.classList.add('c')}lastCur=k}
+function setIcon(){$('icP').innerHTML=P.on?'<path d="M6 4h4v16H6zM14 4h4v16h-4z"/>':'<path d="M7 4v16l13-8z"/>'}
+$('bPlay').onclick=()=>{if(P.exp)return;if(P.on)stopPlay();else{build();let i=0,t=null;const ct=V.currentTime;const k=R.findIndex(r=>ct>=r.s&&ct<r.e-.1);if(k>=0){i=k;t=ct}startPlay(i,t)}};
+let seeking=false;
+$('seek').addEventListener('input',async e=>{seeking=true;build();if(!R.length)return;let o=e.target.value/1000*TOT,i=0;while(i<R.length-1&&o>R[i].e-R[i].s){o-=R[i].e-R[i].s;i++}
+  const t=R[i].s+o;if(P.on){V.pause();await seekTo(t);enterSeg(i);V.play().catch(()=>{})}else{await seekTo(t);P.i=i;P.fz=false;P.fs=performance.now()-1000;draw();$('tm').textContent=fmt(e.target.value/1000*TOT)+' / '+fmt(TOT)}seeking=false});
+V.addEventListener('seeked',()=>{if(!P.on&&!P.exp)draw()});
+
+// ---------- urednik ----------
+function paras(){const out=[];let cur=null;S.words.forEach((w,i)=>{if(!cur||cur.sp!==w.sp||(i&&w.s-S.words[i-1].e>4)){cur={sp:w.sp,idx:[]};out.push(cur)}cur.idx.push(i)});return out}
+function enterEditor(){
+  $('start').classList.add('hide');$('ed').classList.remove('hide');$('mainBar').classList.remove('hide');$('bNew').classList.remove('hide');$('prog').classList.add('hide');
+  $('oTr').value=S.opts.tr;$('oFmt').value=S.opts.fmt;$('oCapL').value=S.opts.capL;
+  [['oSil','sil'],['oEnh','enh'],['oCap','cap']].forEach(([id,k])=>$(id).classList.toggle('on',!!S.opts[k]));
+  const en=/^en/.test(S.lang)||(!S.lang&&S.words.filter(w=>/^(the|and|is|we|i|to|it|you)$/i.test(bare(w.t))).length>S.words.length*.06);
+  $('bTr').classList.toggle('hide',!en);$('oCapL').classList.toggle('hide',!S.tr);
+  build();sizeCanvas();renderSpk();renderTx();
+  seekTo(R[0]?R[0].s:0).then(()=>{P.i=0;P.fz=false;P.fs=performance.now()-1000;draw()});
+  $('tm').textContent='0:00 / '+fmt(TOT);
+}
+function renderSpk(){
+  $('spk').innerHTML=Object.entries(S.spk).map(([id,s])=>`<div class="chip"><i style="background:${s.col}"></i><span data-n="${esc(id)}">${esc(s.n)}</span><button data-q="${esc(id)}" class="${s.q?'on':''}">${s.q?'✓ Kartica':'Kartica'}</button></div>`).join('')+(Object.keys(S.spk).length?'':'');
+}
+$('spk').onclick=e=>{const n=e.target.dataset.n,q=e.target.dataset.q;
+  if(n){nameId=n;$('nTxt').value=S.spk[n].n;open('ovName');setTimeout(()=>$('nTxt').focus(),50)}
+  if(q){snap();const s=S.spk[q];s.q=s.q?0:1;S.words.forEach(w=>{if(w.sp===q)w.m=s.q});changed();renderSpk();toast(s.q?'Govor “'+s.n+'” je utišan i ide na kartice':'Kartice uklonjene')}};
+let nameId=null;
+$('nX').onclick=()=>close('ovName');
+$('nOk').onclick=()=>{const v=$('nTxt').value.trim();if(v&&nameId){S.spk[nameId].n=v;learn(v);renderSpk();renderTx();saveProj()}close('ovName')};
+function renderTx(){
+  const sel=S.sel?[Math.min(S.sel.a,S.sel.b),Math.max(S.sel.a,S.sel.b)]:null;
+  $('paras').innerHTML=paras().map((p,pi)=>{const s=S.spk[p.sp]||{n:p.sp,col:'#888'};
+    return `<div class="para"><h4><i style="background:${s.col}"></i>${esc(s.n)} · ${fmt(S.words[p.idx[0]].s)}</h4><div class="ptx">${p.idx.map(i=>{const w=S.words[i];if(!w.t)return'';
+      const c='w'+(w.del?(w.del===2?' f':' d'):'')+(w.m?' m':'')+(w.lo?' lo':'')+(sel&&i>=sel[0]&&i<=sel[1]?' s':'');
+      return `<span class="${c}" data-i="${i}">${esc(w.t)}</span> `}).join('')}</div>${S.tr&&S.tr[pi]?`<div class="trl">${esc(S.tr[pi])}</div>`:''}</div>`}).join('');
+  lastCur=-1;
+}
+$('paras').onclick=e=>{const el=e.target.closest('.w');if(!el)return;const i=+el.dataset.i;
+  if(!S.sel)S.sel={a:i,b:i};else if(S.sel.a===i&&S.sel.b===i)S.sel=null;else S.sel.b=i;
+  if(S.sel&&!P.on){const w=S.words[i];seekTo(Math.max(0,w.s)).then(()=>{build();const k=R.findIndex(r=>r.w.includes(i));P.i=k<0?0:k;P.fz=false;P.fs=performance.now()-1000;draw()})}
+  showSel();renderTx()};
+function selIdx(){const a=Math.min(S.sel.a,S.sel.b),b=Math.max(S.sel.a,S.sel.b);const o=[];for(let i=a;i<=b;i++)o.push(i);return o}
+function showSel(){const on=!!S.sel;$('selBar').classList.toggle('hide',!on);$('mainBar').classList.toggle('hide',on);
+  if(on){const ix=selIdx();const d=S.words[ix[ix.length-1]].e-S.words[ix[0]].s;$('selInfo').textContent='Odabrano: '+ix.length+' riječi · '+d.toFixed(1)+' s';$('sMute').textContent=ix.every(i=>S.words[i].m)?'Makni karticu':'Kartica'}}
+function changed(){build();renderTx();saveProj();if(!P.on){P.fz=false;draw()}$('tm').textContent='0:00 / '+fmt(TOT)}
+$('sX').onclick=()=>{S.sel=null;showSel();renderTx()};
+$('sCut').onclick=()=>{snap();selIdx().forEach(i=>S.words[i].del=1);S.sel=null;showSel();changed()};
+$('sKeep').onclick=()=>{snap();selIdx().forEach(i=>{S.words[i].del=0});S.sel=null;showSel();changed()};
+$('sMute').onclick=()=>{snap();const ix=selIdx(),all=ix.every(i=>S.words[i].m);ix.forEach(i=>S.words[i].m=all?0:1);S.sel=null;showSel();changed()};
+$('sEdit').onclick=()=>{$('eTxt').value=selIdx().map(i=>S.words[i].t).filter(Boolean).join(' ');open('ovEdit');setTimeout(()=>$('eTxt').focus(),50)};
+$('eX').onclick=()=>close('ovEdit');
+$('eOk').onclick=()=>{snap();const ix=selIdx(),toks=$('eTxt').value.trim().split(/\s+/).filter(Boolean);
+  if(toks.length===ix.length)ix.forEach((i,k)=>S.words[i].t=toks[k]);
+  else{const per=Math.max(1,Math.ceil(toks.length/ix.length));ix.forEach((i,k)=>S.words[i].t=toks.slice(k*per,(k+1)*per).join(' '));if(toks.length<ix.length)ix.slice(toks.length).forEach(i=>S.words[i].t='')}
+  ix.forEach(i=>S.words[i].lo=0);learn($('eTxt').value);close('ovEdit');S.sel=null;showSel();changed()};
+$('bFil').onclick=()=>{snap();let n=0;const on=S.words.some(w=>w.del===2);
+  if(on){S.words.forEach(w=>{if(w.del===2)w.del=0});toast('Poštapalice vraćene')}
+  else{S.words.forEach(w=>{if(!w.del&&FILL.has(bare(w.t))){w.del=2;n++}});toast(n?'Uklonjeno poštapalica: '+n:'Nema poštapalica')}
+  $('bFil').textContent=S.words.some(w=>w.del===2)?'Vrati poštapalice':'Ukloni poštapalice';changed()};
+$('bDict').onclick=()=>{snap();const n=applyDict();toast(n?'Ispravljeno riječi: '+n:(cfg.dict.trim()?'Nema što ispraviti':'Rječnik je prazan – dodaj imena u Postavkama'));build()};
+$('bReset').onclick=()=>{if(!hist.length&&!S.words.some(w=>w.del||w.m)){toast('Nema promjena');return}snap();S.words.forEach(w=>{w.del=0;w.m=0});Object.values(S.spk).forEach(s=>s.q=0);renderSpk();changed();toast('Sve vraćeno (tekst ispravke ostaju)')};
+const optT=(id,k)=>$(id).onclick=()=>{S.opts[k]=!S.opts[k];$(id).classList.toggle('on',S.opts[k]);if(k==='enh')route();changed()};
+optT('oSil','sil');optT('oEnh','enh');optT('oCap','cap');
+$('oTr').onchange=e=>{S.opts.tr=e.target.value;saveProj();draw()};
+$('oFmt').onchange=e=>{S.opts.fmt=e.target.value;sizeCanvas();P.fz=false;saveProj();draw()};
+$('oCapL').onchange=e=>{S.opts.capL=e.target.value;build();saveProj();draw()};
+
+// ---------- prijevod ----------
+$('bTr').onclick=async()=>{
+  const ps=paras().map(p=>p.idx.map(i=>S.words[i].t).filter(Boolean).join(' '));
+  $('bTr').disabled=true;$('bTr').textContent='Prevodim…';
+  try{const j=await flash('Prevedi sljedeće odlomke izjave sportaša s engleskog na prirodan hrvatski jezik kakav se koristi na sportskim portalima. Zadrži smisao i ton, ne dodaj ništa. Imena ostavi kako jesu. Vrati JSON {"hr":["…"]} s točno '+ps.length+' prijevoda, istim redom.\n\n'+JSON.stringify(ps));
+    S.tr=(j.hr||[]).map(String);S.opts.capL='hr';$('oCapL').value='hr';$('oCapL').classList.remove('hide');build();renderTx();saveProj();draw();toast('Prevedeno – titlovi su sada na hrvatskom')}
+  catch(e){toast('Prijevod nije uspio: '+e.message,5000)}
+  $('bTr').disabled=false;$('bTr').textContent='Prevedi ponovno'};
+
+// ---------- tekst za objavu ----------
+async function makePosts(){
+  $('posts').innerHTML='<p class="note">Pišem prijedloge…</p>';open('ovPost');
+  const spk=Object.entries(S.spk).filter(([,s])=>!s.q).map(([,s])=>s.n).filter(n=>!/^Govornik|^Novinar/.test(n));
+  const txt=S.words.filter(w=>!w.del&&!w.m&&w.t).map(w=>w.t).join(' ');
+  const tr=S.tr&&S.opts.capL==='hr'?S.tr.join(' '):'';
+  try{const j=await flash('Ti si urednik društvenih mreža hrvatskog sportskog portala Germanijak. Na temelju izjave ispod napiši 3 različita kratka teksta za objavu na Instagramu i Facebooku. Svaki tekst: 1–2 kratke rečenice na prirodnom hrvatskom, može sadržavati kratki citat u navodnicima, najviše jedan emoji, bez hashtagova, bez izmišljanja činjenica koje nisu u izjavi.'+(spk.length?' Govornik: '+spk.join(', ')+'.':'')+' Vrati JSON {"objave":["…","…","…"]}.\n\nIzjava:\n'+(tr||txt));
+    const ps=(j.objave||[]).map(String);
+    $('posts').innerHTML=ps.map((p,k)=>`<div class="post">${esc(p)}<br><button data-k="${k}">Kopiraj</button></div>`).join('')||'<p class="note">Nema prijedloga.</p>';
+    $('posts').onclick=async e=>{const k=e.target.dataset.k;if(k==null)return;try{await navigator.clipboard.writeText(ps[k]);e.target.textContent='Kopirano ✓'}catch(x){toast('Označi tekst i kopiraj ručno')}}}
+  catch(e){$('posts').innerHTML='<p class="err">'+esc(e.message)+'</p>'}
+}
+$('bPost').onclick=makePosts;$('pAgain').onclick=makePosts;$('pX').onclick=()=>close('ovPost');
+
+// ---------- SRT ----------
+function dl(blob,name){const a=document.createElement('a');a.href=URL.createObjectURL(blob);a.download=name;document.body.appendChild(a);a.click();setTimeout(()=>{URL.revokeObjectURL(a.href);a.remove()},4000)}
+$('bSrt').onclick=()=>{build();const ts=x=>{const h=Math.floor(x/3600),m=Math.floor(x/60)%60,s=Math.floor(x)%60,ms=Math.round((x%1)*1000);return[h,m,s].map(v=>String(v).padStart(2,'0')).join(':')+','+String(ms).padStart(3,'0')};
+  const rows=[];
+  CH.forEach(c=>{const ri=c.r!=null?c.r:R.findIndex(r=>c.s>=r.s-.2&&c.s<=r.e);if(ri<0)return;rows.push([outAt(ri,c.s),outAt(ri,c.e),c.tx!=null?c.tx:c.i.map(i=>S.words[i].t).join(' ')])});
+  R.forEach((r,ri)=>{if(r.m&&r.txt)rows.push([outAt(ri,r.s),outAt(ri,r.e),r.txt])});
+  rows.sort((a,b)=>a[0]-b[0]);
+  dl(new Blob([rows.map((r,k)=>(k+1)+'\n'+ts(r[0])+' --> '+ts(Math.max(r[1],r[0]+.3))+'\n'+r[2]+'\n').join('\n')],{type:'text/plain'}),'izjava-titlovi.srt')};
+
+// ---------- izvoz ----------
+let rec,chunks=[],expBlob=null,mime='';
+function pickMime(){for(const m of['video/mp4;codecs=avc1.42E01E,mp4a.40.2','video/mp4;codecs=avc1,mp4a','video/mp4','video/webm;codecs=vp9,opus','video/webm'])if(window.MediaRecorder&&MediaRecorder.isTypeSupported&&MediaRecorder.isTypeSupported(m))return m;return ''}
+$('bExp').onclick=async()=>{
+  if(!window.MediaRecorder||!C.captureStream){toast('Ovaj preglednik ne podržava izvoz videa. Probaj Chrome ili Safari.',5000);return}
+  stopPlay();audio();build();if(!R.length){toast('Sve je izrezano');return}
+  sizeCanvas();mime=pickMime();
+  $('xTitle').textContent='Izvoz videa';$('xRun').classList.remove('hide');$('xDone').classList.add('hide');$('xB').style.width='0';open('ovExp');
+  dest=AC.createMediaStreamDestination();gEnv.disconnect();gEnv.connect(dest);
+  const vs=C.captureStream(30);const st=new MediaStream([...vs.getVideoTracks(),...dest.stream.getAudioTracks()]);
+  chunks=[];rec=new MediaRecorder(st,mime?{mimeType:mime,videoBitsPerSecond:8e6,audioBitsPerSecond:160000}:{});
+  rec.ondataavailable=e=>{if(e.data&&e.data.size)chunks.push(e.data)};
+  rec.onstop=()=>{expBlob=new Blob(chunks,{type:(rec.mimeType||mime||'video/mp4').split(';')[0]});showExport()};
+  P.exp=true;P.on=true;P.cut=0;P.ts=0;
+  await seekTo(R[0].s);enterSeg(0);draw();rec.start(1000);
+  try{await V.play()}catch(e){toast('Izvoz nije krenuo: '+e.message);P.exp=false;P.on=false;return}
+  requestAnimationFrame(tick);
+};
+function finishExport(){setTimeout(()=>{try{rec.stop()}catch(e){}},250)}
+function endExportAudio(){P.exp=false;try{gEnv.disconnect()}catch(e){}gEnv.connect(AC.destination)}
+function showExport(){
+  endExportAudio();
+  const ext=/mp4/.test(expBlob.type)?'mp4':'webm',d=new Date(),name='izjava-'+d.getFullYear()+String(d.getMonth()+1).padStart(2,'0')+String(d.getDate()).padStart(2,'0')+'-'+String(d.getHours()).padStart(2,'0')+String(d.getMinutes()).padStart(2,'0')+'.'+ext;
+  const url=URL.createObjectURL(expBlob);$('expV').src=url;$('xDl').href=url;$('xDl').download=name;
+  $('xTitle').textContent='Video je spreman';$('xRun').classList.add('hide');$('xDone').classList.remove('hide');
+  $('xInfo').textContent=fmt(TOT)+' · '+C.width+'×'+C.height+' · '+(expBlob.size/1048576).toFixed(1)+' MB'+(ext==='webm'?' · WebM: za Instagram ga možda treba pretvoriti u MP4':'');
+  $('xShare').onclick=async()=>{const f=new File([expBlob],name,{type:expBlob.type});if(navigator.canShare&&navigator.canShare({files:[f]})){try{await navigator.share({files:[f]})}catch(e){}}else toast('Dijeljenje nije podržano – koristi Preuzmi')};
+}
+$('xX').onclick=()=>{if(P.exp){P.on=false;V.pause();try{rec.onstop=null;rec.stop()}catch(e){}endExportAudio();gainTo(0,.01)}close('ovExp');setIcon()};
+document.addEventListener('visibilitychange',()=>{if(document.hidden&&P.exp)toast('Izvoz traje – vrati se na ovu karticu',5000)});
+
+// testni ulaz: window.izjaveTest(words) puni urednik bez API-ja
+window.izjaveTest=(ws)=>{setWords(ws);enterEditor()};
+window.izjaveLoad=async(url)=>{const b=await (await fetch(url)).blob();S.file=new File([b],'test.mp4');V.src=URL.createObjectURL(b);await new Promise(r=>V.onloadedmetadata=r);S.dur=V.duration;S.vw=V.videoWidth;S.vh=V.videoHeight};
+}
+</script>
+</body>
+</html>
