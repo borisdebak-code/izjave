@@ -681,7 +681,7 @@ async function startPlay(fromIdx=0,fromT=null){
   audio();build();if(!R.length){toast('Sve je izrezano');return}
   sizeCanvas();P.on=true;P.cut=0;P.ts=0;P.end=0;
   const i=Math.min(fromIdx,R.length-1);await seekTo(fromT!=null?fromT:R[i].s);P.intro=false;
-  if(introLen()&&i===0&&(fromT==null||fromT<=R[0].s+.05)){P.i=0;P.fz=false;P.intro=true;P.it=performance.now();gainTo(0,.01);setIcon();requestAnimationFrame(tick);return}
+  if(introLen()&&i===0&&(fromT==null||fromT<=R[0].s+.05)){V.pause();if(Math.abs(V.currentTime-R[0].s)>.05)await seekTo(R[0].s);P.i=0;P.fz=false;P.intro=true;P.it=performance.now();gainTo(0,.01);setIcon();requestAnimationFrame(tick);return}
   enterSeg(i);try{await V.play()}catch(e){P.on=false;toast('Dodirni ponovno za reprodukciju');return}
   nrStart(V.currentTime);setIcon();requestAnimationFrame(tick);
 }
@@ -705,7 +705,7 @@ function tick(){
   if(!P.on)return;
   if(P.intro){draw();const el=(performance.now()-P.it)/1000;
     if(P.exp){const p=el/(introLen()+TOT+endLen());$('xB').style.width=(p*100)+'%';$('xT').textContent=Math.round(p*100)+'%'}
-    if(el>=introLen()){P.intro=false;enterSeg(P.i);P.fs=performance.now();V.play().then(()=>nrStart(V.currentTime)).catch(()=>{})}
+    if(el>=introLen()){P.intro=false;enterSeg(P.i);P.fs=performance.now();V.play().then(()=>nrStart(V.currentTime)).catch(()=>{if(!P.exp){P.on=false;setIcon();toast('Dodirni ponovno za reprodukciju')}})}
     requestAnimationFrame(tick);return}
   if(P.end){draw();const el=(performance.now()-P.end)/1000,o=TOT+el;
     if(P.exp){const p=o/(TOT+END);$('xB').style.width=(p*100)+'%';$('xT').textContent=Math.round(p*100)+'%'}else{$('tm').textContent=fmt(o)+' / '+fmt(TOT+END)}
@@ -727,7 +727,8 @@ function tick(){
 function markCur(t){let k=-1;const r=R[P.i];if(r)for(const i of r.w){const w=S.words[i];if(t>=w.s-.02&&t<=w.e+.05){k=i;break}}
   if(k===lastCur)return;const pe=document.querySelector('.w.c');if(pe)pe.classList.remove('c');if(k>=0){const el=document.querySelector('.w[data-i="'+k+'"]');if(el)el.classList.add('c')}lastCur=k}
 function setIcon(){$('icP').innerHTML=P.on?'<path d="M6 4h4v16H6zM14 4h4v16h-4z"/>':'<path d="M7 4v16l13-8z"/>'}
-$('bPlay').onclick=()=>{if(P.exp)return;if(P.on)stopPlay();else{build();let i=0,t=null;const ct=V.currentTime;const k=R.findIndex(r=>ct>=r.s&&ct<r.e-.1);if(k>=0){i=k;t=ct}startPlay(i,t)}};
+function unlock(){audio();try{const pr=V.play();if(pr&&pr.then)pr.then(()=>{if(!P.on||P.intro)V.pause()}).catch(()=>{})}catch(e){}}
+$('bPlay').onclick=()=>{if(P.exp)return;if(P.on)stopPlay();else{unlock();build();let i=0,t=null;const ct=V.currentTime;const k=R.findIndex(r=>ct>=r.s&&ct<r.e-.1);if(k>=0){i=k;t=ct}startPlay(i,t)}};
 let seeking=false;
 $('seek').addEventListener('input',async e=>{seeking=true;P.end=0;build();if(!R.length)return;let o=e.target.value/1000*TOT,i=0;while(i<R.length-1&&o>R[i].e-R[i].s){o-=R[i].e-R[i].s;i++}
   const t=R[i].s+o;if(P.on){V.pause();nrStop();await seekTo(t);enterSeg(i);V.play().then(()=>nrStart(V.currentTime)).catch(()=>{})}else{await seekTo(t);P.i=i;P.fz=false;P.fs=performance.now()-1000;draw();$('tm').textContent=fmt(e.target.value/1000*TOT)+' / '+fmt(TOT)}seeking=false});
@@ -983,9 +984,9 @@ function checks(){
   return out;
 }
 $('xBack').onclick=()=>close('ovExp');
-$('xGo').onclick=()=>doExport();
+$('xGo').onclick=()=>{unlock();doExport()};
 $('bExp').onclick=()=>{
-  stopPlay();build();if(!R.length){toast('Sve je izrezano');return}
+  unlock();stopPlay();build();if(!R.length){toast('Sve je izrezano');return}
   const iss=checks();
   if(iss.length){$('xTitle').textContent='Provjera prije objave';$('xList').innerHTML=iss.map(i=>'<li>'+esc(i)+'</li>').join('');$('xChk').classList.remove('hide');$('xRun').classList.add('hide');$('xDone').classList.add('hide');open('ovExp');return}
   doExport();
