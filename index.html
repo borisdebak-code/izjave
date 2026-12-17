@@ -76,6 +76,8 @@ header h1 b{color:var(--acc)}
 #pv{background:var(--bg);padding:10px 16px 8px}
 @media(max-width:959px){#pv{position:sticky;top:57px;z-index:10;border-bottom:1px solid var(--line)}}
 #cvw{display:flex;justify-content:center;background:#000;border-radius:14px;overflow:hidden}
+#cvb{position:relative;line-height:0}
+#sz{position:absolute;inset:0;width:100%;height:100%;pointer-events:none}
 #cv{display:block;max-width:100%;max-height:var(--pvh,42vh);height:auto}
 #grip{display:flex;justify-content:center;align-items:center;height:26px;margin:4px -16px -8px;cursor:ns-resize;touch-action:none}
 #grip i{width:44px;height:5px;border-radius:3px;background:var(--line)}
@@ -92,7 +94,7 @@ header h1 b{color:var(--acc)}
 </style>
 <section id="ed" class="hide">
   <div id="pv">
-    <div id="cvw"><canvas id="cv" width="576" height="1024"></canvas></div>
+    <div id="cvw"><div id="cvb"><canvas id="cv" width="576" height="1024"></canvas><canvas id="sz" class="hide"></canvas></div></div>
     <div class="ctl">
       <button id="bPlay" class="pri" aria-label="Reproduciraj"><svg id="icP" width="22" height="22" viewBox="0 0 24 24" fill="currentColor"><path d="M7 4v16l13-8z"/></svg></button>
       <input type="range" id="seek" min="0" max="1000" value="0" aria-label="Pozicija">
@@ -103,6 +105,10 @@ header h1 b{color:var(--acc)}
       <button id="oSil" class="on">Skrati tišine</button>
       <button id="oEnh" class="on">Poboljšaj zvuk</button>
       <button id="oCap" class="on">Titlovi</button>
+      <button id="oLt" class="on">Ime govornika</button>
+      <button id="oEnd" class="on">Odjavna kartica</button>
+      <button id="oSz">Sigurna zona</button>
+      <button id="bStyle">Spremi stil kao zadani</button>
       <select id="oFmt" aria-label="Format"><option value="9x16">9:16 Reels / TikTok</option><option value="4x5">4:5 objava</option><option value="1x1">1:1</option><option value="16x9">16:9 portal</option><option value="orig">Original</option></select>
       <select id="oGrad" aria-label="Tamniji donji dio"><option value="black">Donji dio: crni</option><option value="gold">Donji dio: zagasito žuti</option><option value="off">Donji dio: bez</option></select>
       <select id="oCapL" class="hide" aria-label="Jezik titlova"><option value="orig">Tekst i titlovi: engleski</option><option value="hr">Tekst i titlovi: hrvatski</option></select>
@@ -137,6 +143,8 @@ header h1 b{color:var(--acc)}
   <div id="tx">
     <div class="spk" id="spk"></div>
     <div class="tools">
+      <button id="bHook">Naslov na početku</button>
+      <button id="bCov">Naslovna slika</button>
       <button id="bFil">Ukloni poštapalice</button>
       <button id="bDict">Primijeni rječnik imena</button>
       <button id="bTr" class="hide">Prevedi na hrvatski</button>
@@ -207,6 +215,8 @@ header h1 b{color:var(--acc)}
 <div class="ov hide" id="ovName"><div class="sh">
   <h3>Ime govornika</h3>
   <input id="nTxt" placeholder="npr. Mario Šitum">
+  <p class="lbl" style="margin-top:12px">Klub ili funkcija (za traku s imenom)</p>
+  <input id="nFn" placeholder="npr. Dinamo">
   <div class="acts"><button id="nX">Odustani</button><button id="nOk" class="pri">Spremi</button></div>
 </div></div>
 
@@ -228,8 +238,28 @@ header h1 b{color:var(--acc)}
   <div class="acts"><button id="tX">Zatvori</button></div>
 </div></div>
 
+<div class="ov hide" id="ovHook"><div class="sh">
+  <h3>Naslov na početku</h3>
+  <p class="note">Krupni tekst na vrhu videa u prve ~3 sekunde. Kratko i udarno, do ~45 znakova.</p>
+  <textarea id="hkTxt" rows="2" placeholder="npr. ŠITUM: „Zaslužili smo tri boda”"></textarea>
+  <div style="display:flex;gap:8px;margin-top:10px;flex-wrap:wrap"><button id="hkOn" class="on">Prikaži naslov</button><button id="hkAi">Predloži naslove</button></div>
+  <div id="hkSug" style="margin-top:10px"></div>
+  <div class="acts"><button id="hkX">Odustani</button><button id="hkOk" class="pri">Spremi</button></div>
+</div></div>
+
+<div class="ov hide" id="ovCov"><div class="sh">
+  <h3>Naslovna slika</h3>
+  <p class="note">Koristi se kadar koji je trenutno u pregledu. Promijeni ga trakom za pomicanje ili dodirom na riječ, pa dodirni Osvježi. Tekst i logo stoje u sredini, pa ih Instagram mreža profila ne odreže.</p>
+  <textarea id="covT" rows="2" placeholder="Naslov na slici"></textarea>
+  <canvas id="covC" width="1080" height="1920" style="display:block;width:auto;max-width:100%;max-height:46vh;margin:10px auto 0;border-radius:10px"></canvas>
+  <div class="acts"><button id="covR">Osvježi</button><button id="covD" class="pri">Preuzmi JPG</button></div>
+  <div class="acts" style="margin-top:8px"><button id="covX">Zatvori</button></div>
+</div></div>
+
 <div class="ov hide" id="ovExp"><div class="sh">
   <h3 id="xTitle">Izvoz videa</h3>
+  <div id="xChk" class="hide"><p class="note">Prije izvoza provjeri:</p><ul id="xList" style="padding-left:18px;margin:8px 0;font-size:15px;line-height:1.5"></ul>
+    <div class="acts"><button id="xBack">Natrag na uređivanje</button><button id="xGo" class="pri">Izvezi svejedno</button></div></div>
   <div id="xRun"><p class="note" id="xNote"></p><div class="bar"><i id="xB"></i></div><p id="xT" class="note">0%</p></div>
   <div id="xDone" class="hide"><video id="expV" controls playsinline></video><p class="note" id="xInfo"></p>
     <div class="acts"><button id="xShare">Podijeli / spremi</button><a id="xDl" download><button class="pri" style="width:100%">Preuzmi</button></a></div></div>
@@ -262,7 +292,10 @@ $('cOk').onclick=()=>{cfg.key=$('cKey').value.trim();cfg.dict=$('cDict').value;c
 $('keyWarn').classList.toggle('hide',!!cfg.key);
 
 // ---------- stanje ----------
-const S={file:null,words:[],spk:{},lang:'hr-HR',tr:null,opts:{tr:'zoom',sil:true,enh:true,cap:true,fmt:'9x16',capL:'orig',grad:'black'},sel:null};
+const DEF={tr:'zoom',sil:true,enh:true,cap:true,fmt:'9x16',capL:'orig',grad:'black',hk:1,hook:'',lt:1,end:1};
+const STYLE_KEYS=['tr','sil','enh','cap','fmt','grad','lt','end','hk'];
+const S={file:null,words:[],spk:{},lang:'hr-HR',tr:null,opts:Object.assign({},DEF,cfg.def||{}),sel:null};
+const END=1.5,endLen=()=>S.opts.end?END:0;
 const pkey=()=>S.file?'izjave:p:'+S.file.name+':'+S.file.size:'';
 function saveProj(){if(!S.file)return;try{localStorage.setItem(pkey(),JSON.stringify({words:S.words,spk:S.spk,lang:S.lang,tu:S.tu,opts:S.opts}))}catch(e){}}
 const hist=[];function snap(){hist.push(JSON.stringify(S.words));if(hist.length>60)hist.shift()}
@@ -278,7 +311,7 @@ $('bNew').onclick=()=>{stopPlay();$('ed').classList.add('hide');$('mainBar').cla
 function prog(t,p,err){$('prog').classList.remove('hide');$('progT').textContent=t;$('progB').style.width=(p*100)+'%';$('progE').textContent=err||''}
 
 async function loadFile(f){
-  S.file=f;S.lang=$('lang').value;
+  S.file=f;S.lang=$('lang').value;S.opts=Object.assign({},DEF,cfg.def||{});S.tu=null;
   if(V.src)URL.revokeObjectURL(V.src);
   V.src=URL.createObjectURL(f);
   await new Promise((r,j)=>{V.onloadedmetadata=r;V.onerror=()=>j(Error('Preglednik ne može otvoriti ovaj video.'))}).catch(e=>{prog('Greška',0,e.message);throw e});
@@ -435,6 +468,8 @@ function build(){
   R=out;TOT=R.reduce((a,r)=>a+r.e-r.s,0);
   R.forEach(r=>{if(!r.m)return;if(hrMode()){const us=[...new Set(r.w.map(unitOf))].filter(k=>k>=0);r.txt=us.map(k=>S.tu[k].hr).filter(Boolean).join(' ')}else r.txt=r.w.map(i=>W[i].t).filter(Boolean).join(' ')});
   buildCaps();
+  LTI=null;const ri=R.findIndex(r=>!r.m&&r.w.some(i=>{const s=S.spk[W[i].sp];return s&&!/^(Govornik|Novinar)/.test(s.n)}));
+  if(ri>=0){const sp=S.spk[W[R[ri].w.find(i=>{const s=S.spk[W[i].sp];return s&&!/^(Govornik|Novinar)/.test(s.n)})].sp];LTI={n:sp.n,f:sp.f||'',t0:outAt(ri,R[ri].s)+.2}}
 }
 function buildCaps(){
   CH=[];const W=S.words;
@@ -492,7 +527,7 @@ function outSize(){
     const h=Math.max(720,Math.min(1080,ch));return [Math.round(h*r/2)*2,Math.round(h/2)*2]}
   if(a)return a;let w=S.vw||576,h=S.vh||1024;const k=Math.min(1,1920/Math.max(w,h));return [Math.round(w*k/2)*2,Math.round(h*k/2)*2];
 }
-function sizeCanvas(){const [w,h]=outSize();if(C.width!==w||C.height!==h){C.width=w;C.height=h}[FR,PF].forEach(c=>{c.width=w;c.height=h})}
+function sizeCanvas(){const [w,h]=outSize();if(C.width!==w||C.height!==h){C.width=w;C.height=h}[FR,PF].forEach(c=>{c.width=w;c.height=h});if(P.sz)drawSZ()}
 const P={i:0,on:false,exp:false,busy:false,cut:0,ts:0,fs:0,fz:false,fade:false};
 function drawVideo(ctx,z,src=V){
   const W=C.width,Hh=C.height,vw=src.videoWidth||src.width||S.vw||W,vh=src.videoHeight||src.height||S.vh||Hh;
@@ -532,17 +567,57 @@ function drawCaps(t){
   const toks=c.tx!=null?c.tx.split(/\s+/).map(x=>({t:tf(x),a:false})):c.i.map(i=>({t:tf(S.words[i].t),a:t>=S.words[i].s&&t<=S.words[i].e+.08}));
   const sp=X.measureText(' ').width,maxW=W*.86,lines=[[]];let lw=0;
   toks.forEach(k=>{k.w=X.measureText(k.t).width;if(lw+k.w>maxW&&lines[lines.length-1].length){lines.push([]);lw=0}lines[lines.length-1].push(k);lw+=k.w+sp});
-  const lh=fs*1.18,y0=Hh*(cfg.logoPos==='above'?.75:.7)-(lines.length-1)*lh/2;
+  const lh=fs*1.18,y0=Hh*(cfg.logoPos==='above'?.73:.67)-(lines.length-1)*lh/2;
   lines.forEach((L,li)=>{const tw=L.reduce((a,k)=>a+k.w,0)+sp*(L.length-1);let x=(W-tw)/2;const y=y0+li*lh;
     L.forEach(k=>{X.lineWidth=fs*.2;X.strokeStyle='rgba(0,0,0,.85)';X.textAlign='left';X.strokeText(k.t,x,y);X.fillStyle=k.a?cfg.acc:'#fff';X.fillText(k.t,x,y);x+=k.w+sp})});
 }
-function draw(src=V,tc=V.currentTime,now=performance.now()){
+function draw(src=V,tc=V.currentTime,now=performance.now(),ot=null){
   if(!S.vw)return;const W=C.width,Hh=C.height;const r=R[P.i];
   X.fillStyle='#000';X.fillRect(0,0,W,Hh);
+  if(P.end){if(!P.fz)freeze(src);X.drawImage(FR,0,0);drawEnd(now-P.end);return}
+  if(ot==null)ot=r?outAt(P.i,tc):0;
   if(r&&r.m){if(!P.fz)freeze(src);X.drawImage(FR,0,0);drawGrad();drawCard(r.txt||'',now-P.fs)}
   else{drawVideo(X,S.opts.tr==='zoom'&&P.cut%2?1.08:1,src);drawGrad();drawCaps(tc)}
   if(S.opts.tr==='fade'&&P.ts&&now-P.ts<240){X.globalAlpha=1-(now-P.ts)/240;X.drawImage(PF,0,0);X.globalAlpha=1}
+  if(!(r&&r.m))drawLT(ot);
+  drawHook(ot);
   drawLogo();
+}
+const ease=p=>1-Math.pow(1-Math.max(0,Math.min(1,p)),3);
+function drawHook(ot){
+  const t=(S.opts.hook||'').trim();if(!S.opts.hk||!t||ot>2.9)return;
+  const W=C.width,Hh=C.height,u=Math.min(W,Hh),a=ot<.25?ot/.25:ot>2.5?(2.9-ot)/.4:1,e=ease(a);
+  const tx=cfg.capS==='up'?t.toLocaleUpperCase('hr'):t;let fs=u*.074,lines;
+  for(let k=0;k<6;k++){X.font=`800 ${fs}px Outfit, Inter, sans-serif`;lines=wrap(X,tx,W*.8);if(lines.length<=3)break;fs*=.88}
+  const lh=fs*1.15,bw=Math.min(W*.9,Math.max(...lines.map(l=>X.measureText(l).width))+fs*1.2),bh=lines.length*lh+fs*.7,cy=Hh*.21;
+  X.save();X.globalAlpha=e;X.translate(W/2,cy);X.scale(.94+.06*e,.94+.06*e);
+  X.shadowColor='rgba(0,0,0,.35)';X.shadowBlur=u*.03;X.fillStyle=cfg.acc;rr(X,-bw/2,-bh/2,bw,bh,fs*.3);X.fill();X.shadowColor='transparent';
+  X.fillStyle='#10141c';X.textAlign='center';X.textBaseline='middle';lines.forEach((l,k)=>X.fillText(l,0,-bh/2+fs*.35+lh*k+lh/2));X.restore();
+}
+let LTI=null;
+function drawLT(ot){
+  if(!S.opts.lt||!LTI)return;const d=ot-LTI.t0;if(d<0||d>3.6)return;
+  const W=C.width,Hh=C.height,u=Math.min(W,Hh),e=ease(d/.35),a=d>3.25?(3.6-d)/.35:1;
+  const fn=u*.05,ff=u*.034,x=W*.06+(1-e)*-W*.08,y=Hh*(cfg.logoPos==='above'?.47:.545);
+  X.save();X.globalAlpha=Math.max(0,Math.min(e,a));X.textBaseline='middle';X.textAlign='left';
+  X.font=`800 ${fn}px Outfit, Inter, sans-serif`;const wn=X.measureText(LTI.n).width+fn*.9;
+  X.fillStyle='#fff';rr(X,x,y,wn,fn*1.5,fn*.2);X.fill();X.fillStyle='#10141c';X.fillText(LTI.n,x+fn*.45,y+fn*.78);
+  if(LTI.f){X.font=`700 ${ff}px Outfit, Inter, sans-serif`;const wf=X.measureText(LTI.f).width+ff*.9;X.fillStyle=cfg.acc;rr(X,x,y+fn*1.6,wf,ff*1.5,ff*.2);X.fill();X.fillStyle='#10141c';X.fillText(LTI.f,x+ff*.45,y+fn*1.6+ff*.78)}
+  X.restore();
+}
+function drawEnd(age){
+  const W=C.width,Hh=C.height,e=ease(age/400);
+  if(LOGO.complete&&LOGO.naturalWidth){const lw=(W<Hh?W*.62:W*.34)*(.9+.1*e),lh=lw*LOGO.naturalHeight/LOGO.naturalWidth;X.save();X.globalAlpha=e;X.shadowColor='rgba(0,0,0,.4)';X.shadowBlur=lw*.06;X.drawImage(LOGO,(W-lw)/2,Hh*.5-lh/2,lw,lh);X.restore()}
+  if(age<350){X.globalAlpha=1-age/350;X.drawImage(PF,0,0);X.globalAlpha=1}
+}
+// sigurna zona: samo prikaz u pregledu, ne izvozi se
+function drawSZ(){
+  const z=$('sz');z.classList.toggle('hide',!P.sz);if(!P.sz)return;z.width=C.width;z.height=C.height;
+  const c=z.getContext('2d'),W=z.width,Hh=z.height;c.clearRect(0,0,W,Hh);if(W>=Hh)return;
+  c.fillStyle='rgba(255,64,64,.3)';c.strokeStyle='rgba(255,90,90,.9)';c.lineWidth=Math.max(2,W*.004);c.setLineDash([W*.02,W*.015]);
+  const zs=[[0,0,W,Hh*.13,'Gornja traka Instagrama'],[0,Hh*.8,W,Hh*.2,'Opis, ime profila, glazba'],[W*.86,Hh*.45,W*.14,Hh*.35,'Gumbi']];
+  c.font=`600 ${W*.032}px Inter, sans-serif`;c.textBaseline='middle';
+  zs.forEach(([x,y,w,h,l])=>{c.fillRect(x,y,w,h);c.strokeRect(x,y,w,h);c.fillStyle='#fff';c.textAlign=w<W*.3?'right':'center';if(w<W*.3){c.save();c.translate(x+w/2,y+h/2);c.rotate(-Math.PI/2);c.textAlign='center';c.fillText(l,0,0);c.restore()}else c.fillText(l,x+w/2,y+h/2);c.fillStyle='rgba(255,64,64,.3)'});
 }
 // tamniji donji dio (od dna do ~četvrtine visine), blagi prijelaz bez ruba
 function drawGrad(){
@@ -554,7 +629,7 @@ function drawGrad(){
 function drawLogo(){
   if(cfg.logoPos==='off'||!LOGO.complete||!LOGO.naturalWidth)return;const W=C.width,Hh=C.height;
   const lw=(W<Hh?W*.36:W*.2),lh=lw*LOGO.naturalHeight/LOGO.naturalWidth;
-  const y=cfg.logoPos==='above'?Hh*.665-lh:Hh*.785;
+  const y=cfg.logoPos==='above'?Hh*.635-lh:Hh*.755;
   X.save();X.shadowColor='rgba(0,0,0,.35)';X.shadowBlur=lw*.05;X.drawImage(LOGO,(W-lw)/2,y,lw,lh);X.restore();
 }
 
@@ -563,15 +638,16 @@ function seekTo(t){return new Promise(res=>{if(Math.abs(V.currentTime-t)<.02)ret
 function enterSeg(i){P.i=i;P.fs=performance.now();P.fz=false;P.fade=false;const r=R[i];gainTo(r.m?0:1,r.m?.05:.012)}
 async function startPlay(fromIdx=0,fromT=null){
   audio();build();if(!R.length){toast('Sve je izrezano');return}
-  sizeCanvas();P.on=true;P.cut=0;P.ts=0;
+  sizeCanvas();P.on=true;P.cut=0;P.ts=0;P.end=0;
   const i=Math.min(fromIdx,R.length-1);await seekTo(fromT!=null?fromT:R[i].s);
   enterSeg(i);try{await V.play()}catch(e){P.on=false;toast('Dodirni ponovno za reprodukciju');return}
   setIcon();requestAnimationFrame(tick);
 }
-function stopPlay(){P.on=false;V.pause();gainTo(0,.01);setIcon()}
+function stopPlay(){P.on=false;P.end=0;V.pause();gainTo(0,.01);setIcon()}
 async function advance(){
   P.busy=true;const n=P.i+1;
-  if(n>=R.length){P.on=false;V.pause();gainTo(0,.01);P.busy=false;setIcon();if(P.exp)finishExport();return}
+  if(n>=R.length){if(S.opts.end&&!P.end){PF.getContext('2d').drawImage(C,0,0);P.end=performance.now();P.fz=false;V.pause();gainTo(0,.05);P.busy=false;return}
+    P.on=false;V.pause();gainTo(0,.01);P.busy=false;setIcon();if(P.exp)finishExport();return}
   if(R[n].cont&&Math.abs(R[n].s-V.currentTime)<.25){enterSeg(n);P.busy=false;return}
   const pc=PF.getContext('2d');pc.drawImage(C,0,0);
   if(P.exp&&rec&&rec.state==='recording')try{rec.pause()}catch(e){}
@@ -584,6 +660,10 @@ async function advance(){
 let lastCur=-1;
 function tick(){
   if(!P.on)return;
+  if(P.end){draw();const el=(performance.now()-P.end)/1000,o=TOT+el;
+    if(P.exp){const p=o/(TOT+END);$('xB').style.width=(p*100)+'%';$('xT').textContent=Math.round(p*100)+'%'}else{$('tm').textContent=fmt(o)+' / '+fmt(TOT+END)}
+    if(el>=END){P.end=0;P.on=false;setIcon();if(P.exp)finishExport();return}
+    requestAnimationFrame(tick);return}
   const r=R[P.i],t=V.currentTime;
   if(!P.busy){
     const nx=R[P.i+1];
@@ -602,7 +682,7 @@ function markCur(t){let k=-1;const r=R[P.i];if(r)for(const i of r.w){const w=S.w
 function setIcon(){$('icP').innerHTML=P.on?'<path d="M6 4h4v16H6zM14 4h4v16h-4z"/>':'<path d="M7 4v16l13-8z"/>'}
 $('bPlay').onclick=()=>{if(P.exp)return;if(P.on)stopPlay();else{build();let i=0,t=null;const ct=V.currentTime;const k=R.findIndex(r=>ct>=r.s&&ct<r.e-.1);if(k>=0){i=k;t=ct}startPlay(i,t)}};
 let seeking=false;
-$('seek').addEventListener('input',async e=>{seeking=true;build();if(!R.length)return;let o=e.target.value/1000*TOT,i=0;while(i<R.length-1&&o>R[i].e-R[i].s){o-=R[i].e-R[i].s;i++}
+$('seek').addEventListener('input',async e=>{seeking=true;P.end=0;build();if(!R.length)return;let o=e.target.value/1000*TOT,i=0;while(i<R.length-1&&o>R[i].e-R[i].s){o-=R[i].e-R[i].s;i++}
   const t=R[i].s+o;if(P.on){V.pause();await seekTo(t);enterSeg(i);V.play().catch(()=>{})}else{await seekTo(t);P.i=i;P.fz=false;P.fs=performance.now()-1000;draw();$('tm').textContent=fmt(e.target.value/1000*TOT)+' / '+fmt(TOT)}seeking=false});
 V.addEventListener('seeked',()=>{if(!P.on&&!P.exp)draw()});
 
@@ -611,7 +691,7 @@ function paras(){const out=[];let cur=null;S.words.forEach((w,i)=>{if(!cur||cur.
 function enterEditor(){
   $('start').classList.add('hide');$('ed').classList.remove('hide');$('mainBar').classList.remove('hide');$('bNew').classList.remove('hide');$('prog').classList.add('hide');
   if(!S.opts.grad)S.opts.grad='black';$('oGrad').value=S.opts.grad;$('oTr').value=S.opts.tr;$('oFmt').value=S.opts.fmt;$('oCapL').value=S.opts.capL;
-  [['oSil','sil'],['oEnh','enh'],['oCap','cap']].forEach(([id,k])=>$(id).classList.toggle('on',!!S.opts[k]));
+  [['oSil','sil'],['oEnh','enh'],['oCap','cap'],['oLt','lt'],['oEnd','end']].forEach(([id,k])=>$(id).classList.toggle('on',!!S.opts[k]));
   const en=/^en/.test(S.lang)||(!S.lang&&S.words.filter(w=>/^(the|and|is|we|i|to|it|you)$/i.test(bare(w.t))).length>S.words.length*.06);
   $('bTr').classList.toggle('hide',!en);$('oCapL').classList.toggle('hide',!S.tu);
   build();sizeCanvas();renderSpk();renderTx();
@@ -622,11 +702,11 @@ function renderSpk(){
   $('spk').innerHTML=Object.entries(S.spk).map(([id,s])=>`<div class="chip"><i style="background:${s.col}"></i><span data-n="${esc(id)}">${esc(s.n)}</span><button data-q="${esc(id)}" class="${s.q?'on':''}">${s.q?'✓ Kartica':'Kartica'}</button></div>`).join('')+(Object.keys(S.spk).length?'':'');
 }
 $('spk').onclick=e=>{const n=e.target.dataset.n,q=e.target.dataset.q;
-  if(n){nameId=n;$('nTxt').value=S.spk[n].n;open('ovName');setTimeout(()=>$('nTxt').focus(),50)}
+  if(n){nameId=n;$('nTxt').value=S.spk[n].n;$('nFn').value=S.spk[n].f||'';open('ovName');setTimeout(()=>$('nTxt').focus(),50)}
   if(q){snap();const s=S.spk[q];s.q=s.q?0:1;S.words.forEach(w=>{if(w.sp===q)w.m=s.q});changed();renderSpk();toast(s.q?'Govor “'+s.n+'” je utišan i ide na kartice':'Kartice uklonjene')}};
 let nameId=null;
 $('nX').onclick=()=>close('ovName');
-$('nOk').onclick=()=>{const v=$('nTxt').value.trim();if(v&&nameId){S.spk[nameId].n=v;learn(v);renderSpk();renderTx();saveProj()}close('ovName')};
+$('nOk').onclick=()=>{const v=$('nTxt').value.trim();if(v&&nameId){S.spk[nameId].n=v;S.spk[nameId].f=$('nFn').value.trim();learn(v);renderSpk();renderTx();build();saveProj();if(!P.on)draw()}close('ovName')};
 function renderTx(){
   if(hrMode())return renderHr();
   const sel=S.sel&&!S.sel.u?[Math.min(S.sel.a,S.sel.b),Math.max(S.sel.a,S.sel.b)]:null;
@@ -679,7 +759,36 @@ $('bFil').onclick=()=>{snap();let n=0;const on=S.words.some(w=>w.del===2);
 $('bDict').onclick=()=>{snap();const n=applyDict();toast(n?'Ispravljeno riječi: '+n:(cfg.dict.trim()?'Nema što ispraviti':'Rječnik je prazan – dodaj imena u Postavkama'));build()};
 $('bReset').onclick=()=>{if(!hist.length&&!S.words.some(w=>w.del||w.m)){toast('Nema promjena');return}snap();S.words.forEach(w=>{w.del=0;w.m=0});Object.values(S.spk).forEach(s=>s.q=0);renderSpk();changed();toast('Sve vraćeno (tekst ispravke ostaju)')};
 const optT=(id,k)=>$(id).onclick=()=>{S.opts[k]=!S.opts[k];$(id).classList.toggle('on',S.opts[k]);if(k==='enh')route();changed()};
-optT('oSil','sil');optT('oEnh','enh');optT('oCap','cap');
+optT('oSil','sil');optT('oEnh','enh');optT('oCap','cap');optT('oLt','lt');optT('oEnd','end');
+$('oSz').onclick=()=>{P.sz=!P.sz;$('oSz').classList.toggle('on',P.sz);drawSZ();if(P.sz&&C.width>=C.height)toast('Sigurna zona prikazuje se za okomite formate (9:16, 4:5)')};
+$('bStyle').onclick=()=>{cfg.def={};STYLE_KEYS.forEach(k=>cfg.def[k]=S.opts[k]);saveCfg();toast('Stil spremljen – vrijedi za svaku novu snimku')};
+// naslov na početku
+$('bHook').onclick=()=>{$('hkTxt').value=S.opts.hook||'';$('hkOn').classList.toggle('on',!!S.opts.hk);$('hkSug').innerHTML='';open('ovHook')};
+$('hkOn').onclick=()=>$('hkOn').classList.toggle('on');
+$('hkX').onclick=()=>close('ovHook');
+$('hkOk').onclick=()=>{S.opts.hook=$('hkTxt').value.trim();S.opts.hk=$('hkOn').classList.contains('on')?1:0;saveProj();close('ovHook');if(!P.on){P.i=0;seekTo(R[0]?R[0].s:0).then(()=>{P.fz=false;P.fs=performance.now()-1000;draw(V,V.currentTime,performance.now(),.8)})}toast(S.opts.hk&&S.opts.hook?'Naslov dodan':'Naslov isključen')};
+function keptText(){return hrMode()?S.tu.filter(u=>unitWords(u).some(i=>!S.words[i].del&&!S.words[i].m)).map(u=>u.hr).join(' '):S.words.filter(w=>!w.del&&!w.m&&w.t).map(w=>w.t).join(' ')}
+$('hkAi').onclick=async()=>{$('hkSug').innerHTML='<p class="note">Smišljam naslove…</p>';
+  const spk=Object.values(S.spk).filter(s=>!s.q&&!/^(Govornik|Novinar)/.test(s.n)).map(s=>s.n);
+  try{const j=await flash('Ti si urednik društvenih mreža hrvatskog sportskog portala Germanijak. Na temelju izjave napiši 4 kratka, udarna naslova za prve sekunde Reela, svaki najviše 45 znakova. Dobar oblik je PREZIME: „kratki citat” ili kratka jasna tvrdnja. Koristi samo ono što je rečeno u izjavi, bez emojija i hashtagova.'+(spk.length?' Govornik: '+spk.join(', ')+'.':'')+' Vrati JSON {"naslovi":["…"]}.\n\nIzjava:\n'+keptText());
+    const ns=(j.naslovi||[]).map(String);$('hkSug').innerHTML=ns.map((n,k)=>`<button data-k="${k}" style="display:block;width:100%;text-align:left;margin-bottom:6px;font-weight:500">${esc(n)}</button>`).join('');
+    $('hkSug').onclick=e=>{const k=e.target.dataset.k;if(k!=null)$('hkTxt').value=ns[k]}}
+  catch(e){$('hkSug').innerHTML='<p class="err">'+esc(e.message)+'</p>'}};
+// naslovna slika (cover)
+function renderCover(){
+  const cc=$('covC'),c=cc.getContext('2d'),W=1080,Hh=1920;c.fillStyle='#000';c.fillRect(0,0,W,Hh);
+  const vw=V.videoWidth||W,vh=V.videoHeight||Hh,sc=Math.max(W/vw,Hh/vh),dw=vw*sc,dh=vh*sc;try{c.drawImage(V,(W-dw)/2,(Hh-dh)*.42,dw,dh)}catch(e){}
+  const g=c.createLinearGradient(0,Hh*.42,0,Hh);g.addColorStop(0,'rgba(0,0,0,0)');g.addColorStop(.45,'rgba(0,0,0,.6)');g.addColorStop(1,'rgba(0,0,0,.88)');c.fillStyle=g;c.fillRect(0,Hh*.42,W,Hh*.58);
+  const t=$('covT').value.trim(),tx=cfg.capS==='up'?t.toLocaleUpperCase('hr'):t;
+  if(tx){let fs=92,lines;for(let k=0;k<6;k++){c.font=`800 ${fs}px Outfit, Inter, sans-serif`;lines=wrap(c,tx,W*.84);if(lines.length<=4)break;fs*=.9}
+    const lh=fs*1.12,y0=Hh*.7-lines.length*lh;c.textAlign='center';c.textBaseline='middle';c.lineJoin='round';
+    c.fillStyle=cfg.acc;c.fillRect(W/2-60,y0-fs*.45,120,10);
+    lines.forEach((l,k)=>{c.lineWidth=fs*.14;c.strokeStyle='rgba(0,0,0,.7)';c.strokeText(l,W/2,y0+fs*.35+lh*k+lh/2);c.fillStyle='#fff';c.fillText(l,W/2,y0+fs*.35+lh*k+lh/2)})}
+  if(LOGO.naturalWidth){const lw=W*.42,lh=lw*LOGO.naturalHeight/LOGO.naturalWidth;c.drawImage(LOGO,(W-lw)/2,Hh*.76,lw,lh)}
+}
+$('bCov').onclick=()=>{stopPlay();$('covT').value=$('covT').value||S.opts.hook||'';open('ovCov');renderCover()};
+$('covR').onclick=renderCover;$('covT').oninput=renderCover;$('covX').onclick=()=>close('ovCov');
+$('covD').onclick=()=>{renderCover();$('covC').toBlob(b=>{if(b)dl(b,fname('jpg').replace(/^izjava/,'naslovna'))},'image/jpeg',.9)};
 $('oGrad').onchange=e=>{S.opts.grad=e.target.value;saveProj();P.fz=false;draw()};
 $('oTr').onchange=e=>{S.opts.tr=e.target.value;saveProj();draw()};
 $('oFmt').onchange=e=>{S.opts.fmt=e.target.value;sizeCanvas();P.fz=false;saveProj();draw()};
@@ -771,7 +880,7 @@ async function exportOffline(vb){
   $('xT').textContent='Pripremam zvuk…';
   if(!S.ab||S.abFor!==S.file){S.ab=await decodeFile(S.file);S.abFor=S.file}
   const ab=S.ab,sr=ab.sampleRate,ch=Math.min(2,ab.numberOfChannels);
-  const oc=new OfflineAudioContext(ch,Math.ceil((TOT+.05)*sr),sr);
+  const oc=new OfflineAudioContext(ch,Math.ceil((TOT+endLen()+.05)*sr),sr);
   let mix=oc.destination;
   if(S.opts.enh){const hp=oc.createBiquadFilter();hp.type='highpass';hp.frequency.value=90;const pk=oc.createBiquadFilter();pk.type='peaking';pk.frequency.value=3000;pk.Q.value=1;pk.gain.value=3;
     const cp=oc.createDynamicsCompressor();cp.threshold.value=-26;cp.knee.value=10;cp.ratio.value=3.5;cp.attack.value=.005;cp.release.value=.2;const mk=oc.createGain();mk.gain.value=1.7;
@@ -792,27 +901,45 @@ async function exportOffline(vb){
   await out.start();
   const input=new MB.Input({source:new MB.BlobSource(S.file),formats:MB.ALL_FORMATS});
   const sink=new MB.CanvasSink(await input.getPrimaryVideoTrack(),{poolSize:3});
-  const N=Math.max(1,Math.round(TOT*FPS)),fr=[];let ri=0,acc=0;
-  for(let j=0;j<N;j++){const o=j/FPS;while(ri<R.length-1&&o>=acc+(R[ri].e-R[ri].s)){acc+=R[ri].e-R[ri].s;ri++}fr.push({ri,t:Math.min(R[ri].e,R[ri].s+(o-acc))})}
-  P.exp=true;P.cancel=false;P.cut=0;P.ts=0;P.i=-1;let j=0,last=null;
+  const N0=Math.max(1,Math.round(TOT*FPS)),N=N0+Math.round(endLen()*FPS),fr=[];let ri=0,acc=0;
+  for(let j=0;j<N;j++){const o=j/FPS;if(j>=N0){fr.push({ri:R.length-1,t:Math.max(R[R.length-1].s,R[R.length-1].e-.04),end:1});continue}while(ri<R.length-1&&o>=acc+(R[ri].e-R[ri].s)){acc+=R[ri].e-R[ri].s;ri++}fr.push({ri,t:Math.min(R[ri].e,R[ri].s+(o-acc))})}
+  P.exp=true;P.cancel=false;P.cut=0;P.ts=0;P.i=-1;P.end=0;let j=0,last=null;
   $('xT').textContent='Slažem video…';
   for await(const wc of sink.canvasesAtTimestamps(fr.map(f=>f.t))){
     if(P.cancel)break;
     const f=fr[j],now=j/FPS*1000,src=wc?wc.canvas:last;if(src)last=src;
-    if(f.ri!==P.i){if(P.i>=0&&!R[f.ri].cont){PF.getContext('2d').drawImage(C,0,0);P.cut++;P.ts=now||1}P.i=f.ri;P.fs=now;P.fz=false}
-    if(src)draw(src,f.t,now);
+    if(f.end&&!P.end){PF.getContext('2d').drawImage(C,0,0);P.end=now||1;P.fz=false}
+    else if(!f.end&&f.ri!==P.i){if(P.i>=0&&!R[f.ri].cont){PF.getContext('2d').drawImage(C,0,0);P.cut++;P.ts=now||1}P.i=f.ri;P.fs=now;P.fz=false}
+    if(src)draw(src,f.t,now,j/FPS);
     await vs.add(j/FPS,1/FPS);
     j++;if(j%10===0){const p=j/N;$('xB').style.width=(p*100)+'%';$('xT').textContent='Slažem video… '+Math.round(p*100)+'%'}
   }
-  if(P.cancel){P.exp=false;try{await out.cancel()}catch(e){}return true}
+  if(P.cancel){P.exp=false;P.end=0;try{await out.cancel()}catch(e){}return true}
   if(as)await as.add(audioBuf);
   $('xT').textContent='Završavam…';
-  await out.finalize();P.exp=false;
+  await out.finalize();P.exp=false;P.end=0;
   expBlob=new Blob([target.buffer],{type:'video/mp4'});showExport(true);P.i=0;
   return true;
 }
-$('bExp').onclick=async()=>{
+function checks(){
+  const out=[],len=TOT+endLen();
+  if(len>90)out.push('Video traje '+fmt(len)+'. Za Reels je preporuka do 90 sekundi, kraći videi bolje prolaze.');
+  R.forEach(r=>{if(!r.m||!r.txt)return;const d=r.e-r.s,need=r.txt.length/15+.8;if(d<need)out.push('Kartica „'+r.txt.slice(0,40)+(r.txt.length>40?'…':'')+'” traje '+d.toFixed(1)+' s, a za čitanje treba oko '+need.toFixed(1)+' s. Skrati tekst kartice (Ispravi).')});
+  const lo=S.words.filter(w=>w.lo&&!w.del).length;if(lo)out.push(lo+(lo===1?' riječ je označena':' riječi je označeno')+' za provjeru (valovita crta).');
+  if(S.opts.lt&&!LTI)out.push('Traka s imenom je uključena, ali govornik nema ime. Dodirni „Govornik” iznad transkripta i upiši ime.');
+  if(S.opts.hk&&!(S.opts.hook||'').trim())out.push('Nema naslova na početku. Dodaj ga gumbom „Naslov na početku”.');
+  return out;
+}
+$('xBack').onclick=()=>close('ovExp');
+$('xGo').onclick=()=>doExport();
+$('bExp').onclick=()=>{
   stopPlay();build();if(!R.length){toast('Sve je izrezano');return}
+  const iss=checks();
+  if(iss.length){$('xTitle').textContent='Provjera prije objave';$('xList').innerHTML=iss.map(i=>'<li>'+esc(i)+'</li>').join('');$('xChk').classList.remove('hide');$('xRun').classList.add('hide');$('xDone').classList.add('hide');open('ovExp');return}
+  doExport();
+};
+async function doExport(){
+  $('xChk').classList.add('hide');stopPlay();build();
   sizeCanvas();mime=pickMime();
   const srcB0=S.file&&S.dur?S.file.size*8/S.dur:4e6,vb0=cfg.q==='hi'?6e6:Math.max(9e5,Math.min(6e6,srcB0*1.1-128000));
   $('xTitle').textContent='Izvoz videa';$('xRun').classList.remove('hide');$('xDone').classList.add('hide');$('xB').style.width='0';open('ovExp');
@@ -831,7 +958,7 @@ $('bExp').onclick=async()=>{
   await seekTo(R[0].s);enterSeg(0);draw();rec.start(1000);
   try{await V.play()}catch(e){toast('Izvoz nije krenuo: '+e.message);P.exp=false;P.on=false;return}
   requestAnimationFrame(tick);
-};
+}
 // pretvara snimku preglednika (fragmentirani MP4/WebM, ponekad VP9) u standardni MP4 s H.264 i AAC
 async function fixMp4(raw,vb){
   $('xT').textContent='Pretvaram u standardni MP4…';$('xB').style.width='0';
