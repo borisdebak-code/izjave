@@ -189,6 +189,7 @@ header h1 b{color:var(--acc)}
     <div><p class="lbl">Stil titlova</p><select id="cCapS"><option value="up">VELIKA SLOVA</option><option value="nor">Normalna slova</option></select></div>
   </div>
   <div class="f"><p class="lbl">Germanijak logo u videu</p><select id="cLogo"><option value="below">Ispod titlova</option><option value="above">Iznad titlova</option><option value="off">Bez loga</option></select></div>
+  <div class="f"><p class="lbl">Veličina izvezenog videa</p><select id="cQ"><option value="src">Kao ubačeni video (preporučeno)</option><option value="hi">Visoka kvaliteta 1080p (veća datoteka)</option></select></div>
   <details class="f"><summary class="note" style="cursor:pointer">Napredno (modeli)</summary>
     <div class="row" style="margin-top:8px"><div><p class="lbl">Model za transkripciju</p><input id="cModel" value="gemini-transcribe-1"></div><div><p class="lbl">Model za tekst i prijevod</p><input id="cFlash" value="gemini-flash-latest"></div></div>
   </details>
@@ -248,14 +249,14 @@ const fmt=t=>{t=Math.max(0,t||0);const m=Math.floor(t/60),s=Math.floor(t%60);ret
 const COLORS=['#ff7a1a','#3b82f6','#22c55e','#e879f9','#facc15','#14b8a6','#f87171','#a78bfa'];
 
 // ---------- postavke ----------
-let cfg={key:'',dict:'',acc:'#ffd400',capS:'up',logoPos:'below',model:'gemini-transcribe-1',flash:'gemini-flash-latest'};
+let cfg={key:'',dict:'',acc:'#ffd400',capS:'up',logoPos:'below',q:'src',model:'gemini-transcribe-1',flash:'gemini-flash-latest'};
 try{Object.assign(cfg,JSON.parse(localStorage.getItem('izjave:cfg')||'{}'))}catch(e){}
 const saveCfg=()=>{try{localStorage.setItem('izjave:cfg',JSON.stringify(cfg))}catch(e){}};
 function toast(m,ms=2600){const t=$('toast');t.textContent=m;t.classList.remove('hide');clearTimeout(toast.h);toast.h=setTimeout(()=>t.classList.add('hide'),ms)}
 const open=id=>$(id).classList.remove('hide'),close=id=>$(id).classList.add('hide');
-$('bSet').onclick=()=>{$('cKey').value=cfg.key;$('cDict').value=cfg.dict;$('cAcc').value=cfg.acc;$('cCapS').value=cfg.capS;$('cLogo').value=cfg.logoPos;$('cModel').value=cfg.model;$('cFlash').value=cfg.flash;open('ovSet')};
+$('bSet').onclick=()=>{$('cKey').value=cfg.key;$('cDict').value=cfg.dict;$('cAcc').value=cfg.acc;$('cCapS').value=cfg.capS;$('cLogo').value=cfg.logoPos;$('cQ').value=cfg.q;$('cModel').value=cfg.model;$('cFlash').value=cfg.flash;open('ovSet')};
 $('cX').onclick=()=>close('ovSet');
-$('cOk').onclick=()=>{cfg.key=$('cKey').value.trim();cfg.dict=$('cDict').value;cfg.acc=$('cAcc').value;cfg.capS=$('cCapS').value;cfg.logoPos=$('cLogo').value;cfg.model=$('cModel').value.trim()||'gemini-transcribe-1';cfg.flash=$('cFlash').value.trim()||'gemini-flash-latest';saveCfg();close('ovSet');$('keyWarn').classList.toggle('hide',!!cfg.key);draw();toast('Spremljeno')};
+$('cOk').onclick=()=>{cfg.key=$('cKey').value.trim();cfg.dict=$('cDict').value;cfg.acc=$('cAcc').value;cfg.capS=$('cCapS').value;cfg.logoPos=$('cLogo').value;cfg.q=$('cQ').value;sizeCanvas();cfg.model=$('cModel').value.trim()||'gemini-transcribe-1';cfg.flash=$('cFlash').value.trim()||'gemini-flash-latest';saveCfg();close('ovSet');$('keyWarn').classList.toggle('hide',!!cfg.key);draw();toast('Spremljeno')};
 $('keyWarn').classList.toggle('hide',!!cfg.key);
 
 // ---------- stanje ----------
@@ -469,6 +470,9 @@ const LOGO=new Image();LOGO.src='data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAA
 const FR=document.createElement('canvas'),PF=document.createElement('canvas'),SM1=document.createElement('canvas'),SM2=document.createElement('canvas');
 function outSize(){
   const a={orig:null,'9x16':[1080,1920],'4x5':[1080,1350],'1x1':[1080,1080],'16x9':[1920,1080]}[S.opts.fmt];
+  if(a&&cfg.q!=='hi'&&S.vw){const r=a[0]/a[1],vw=S.vw,vh=S.vh;const cw=Math.min(vw,vh*r),ch=cw/r;
+    if(r<1){const w=Math.max(720,Math.min(1080,cw));return [Math.round(w/2)*2,Math.round(w/r/2)*2]}
+    const h=Math.max(720,Math.min(1080,ch));return [Math.round(h*r/2)*2,Math.round(h/2)*2]}
   if(a)return a;let w=S.vw||576,h=S.vh||1024;const k=Math.min(1,1920/Math.max(w,h));return [Math.round(w*k/2)*2,Math.round(h*k/2)*2];
 }
 function sizeCanvas(){const [w,h]=outSize();if(C.width!==w||C.height!==h){C.width=w;C.height=h}[FR,PF].forEach(c=>{c.width=w;c.height=h})}
@@ -719,7 +723,8 @@ $('bExp').onclick=async()=>{
   $('xTitle').textContent='Izvoz videa';$('xRun').classList.remove('hide');$('xDone').classList.add('hide');$('xB').style.width='0';open('ovExp');
   dest=AC.createMediaStreamDestination();gEnv.disconnect();gEnv.connect(dest);
   const vs=C.captureStream(30);const st=new MediaStream([...vs.getVideoTracks(),...dest.stream.getAudioTracks()]);
-  chunks=[];rec=new MediaRecorder(st,mime?{mimeType:mime,videoBitsPerSecond:8e6,audioBitsPerSecond:160000}:{});
+  chunks=[];const srcB=S.file&&S.dur?S.file.size*8/S.dur:4e6,vb=cfg.q==='hi'?6e6:Math.max(9e5,Math.min(6e6,srcB*1.1-128000));
+  rec=new MediaRecorder(st,mime?{mimeType:mime,videoBitsPerSecond:Math.round(vb),audioBitsPerSecond:128000}:{});
   rec.ondataavailable=e=>{if(e.data&&e.data.size)chunks.push(e.data)};
   rec.onstop=()=>{expBlob=new Blob(chunks,{type:(rec.mimeType||mime||'video/mp4').split(';')[0]});showExport()};
   P.exp=true;P.on=true;P.cut=0;P.ts=0;
