@@ -154,7 +154,7 @@ header h1 b{color:var(--acc)}
 </style>
 <div class="dock hide" id="mainBar">
   <button id="bPost">Tekst za objavu</button>
-  <button id="bSrt">Titlovi .srt</button>
+  <button id="bTxt">Preuzmi tekst</button>
   <button id="bExp" class="pri">Izvezi video</button>
 </div>
 <div class="dock hide" id="selBar">
@@ -212,6 +212,18 @@ header h1 b{color:var(--acc)}
   <h3>Tekst za objavu</h3>
   <div id="posts"><p class="note">Pišem prijedloge…</p></div>
   <div class="acts"><button id="pAgain">Novi prijedlozi</button><button id="pX" class="pri">Zatvori</button></div>
+</div></div>
+
+<div class="ov hide" id="ovTxt"><div class="sh">
+  <h3>Tekst izjave</h3>
+  <p class="note">Montirani transkript s imenima govornika, bez izrezanih dijelova. Pitanja s kartica su uključena. Na mobitelu se otvara izbornik za dijeljenje (WhatsApp, Mail, Spremi u Datoteke).</p>
+  <div style="display:grid;gap:8px;margin-top:12px">
+    <button id="tDocx" class="pri">Word (.docx)</button>
+    <button id="tTxt">Tekst (.txt)</button>
+    <button id="bSrt">Titlovi (.srt)</button>
+    <button id="tCopy">Kopiraj tekst</button>
+  </div>
+  <div class="acts"><button id="tX">Zatvori</button></div>
 </div></div>
 
 <div class="ov hide" id="ovExp"><div class="sh">
@@ -649,13 +661,53 @@ async function makePosts(){
 $('bPost').onclick=makePosts;$('pAgain').onclick=makePosts;$('pX').onclick=()=>close('ovPost');
 
 // ---------- SRT ----------
-function dl(blob,name){const a=document.createElement('a');a.href=URL.createObjectURL(blob);a.download=name;document.body.appendChild(a);a.click();setTimeout(()=>{URL.revokeObjectURL(a.href);a.remove()},4000)}
-$('bSrt').onclick=()=>{build();const ts=x=>{const h=Math.floor(x/3600),m=Math.floor(x/60)%60,s=Math.floor(x)%60,ms=Math.round((x%1)*1000);return[h,m,s].map(v=>String(v).padStart(2,'0')).join(':')+','+String(ms).padStart(3,'0')};
+async function dl(blob,name){
+  try{const f=new File([blob],name,{type:blob.type});if(matchMedia('(pointer:coarse)').matches&&navigator.canShare&&navigator.canShare({files:[f]})){await navigator.share({files:[f]});return}}catch(e){if(e&&e.name==='AbortError')return}
+  dl0(blob,name)}
+function dl0(blob,name){const a=document.createElement('a');a.href=URL.createObjectURL(blob);a.download=name;document.body.appendChild(a);a.click();setTimeout(()=>{URL.revokeObjectURL(a.href);a.remove()},4000)}
+$('bSrt').onclick=()=>{close('ovTxt');build();const ts=x=>{const h=Math.floor(x/3600),m=Math.floor(x/60)%60,s=Math.floor(x)%60,ms=Math.round((x%1)*1000);return[h,m,s].map(v=>String(v).padStart(2,'0')).join(':')+','+String(ms).padStart(3,'0')};
   const rows=[];
   CH.forEach(c=>{const ri=c.r!=null?c.r:R.findIndex(r=>c.s>=r.s-.2&&c.s<=r.e);if(ri<0)return;rows.push([outAt(ri,c.s),outAt(ri,c.e),c.tx!=null?c.tx:c.i.map(i=>S.words[i].t).join(' ')])});
   R.forEach((r,ri)=>{if(r.m&&r.txt)rows.push([outAt(ri,r.s),outAt(ri,r.e),r.txt])});
   rows.sort((a,b)=>a[0]-b[0]);
-  dl(new Blob([rows.map((r,k)=>(k+1)+'\n'+ts(r[0])+' --> '+ts(Math.max(r[1],r[0]+.3))+'\n'+r[2]+'\n').join('\n')],{type:'text/plain'}),'izjava-titlovi.srt')};
+  dl(new Blob([rows.map((r,k)=>(k+1)+'\n'+ts(r[0])+' --> '+ts(Math.max(r[1],r[0]+.3))+'\n'+r[2]+'\n').join('\n')],{type:'text/plain'}),fname('srt'))};
+
+// ---------- tekst za novinara ----------
+function spkName(){const n=Object.values(S.spk).map(s=>s.n).filter(n=>!/^Govornik|^Novinar/.test(n));return n[0]||''}
+function fname(ext){const d=new Date(),n=spkName();return 'izjava'+(n?'-'+norm(n).replace(/[^a-z0-9]+/g,'-').replace(/^-|-$/g,''):'')+'-'+d.getFullYear()+String(d.getMonth()+1).padStart(2,'0')+String(d.getDate()).padStart(2,'0')+'.'+ext}
+function blocks(){
+  const out=[];paras().forEach((p,pi)=>{const t=p.idx.filter(i=>!S.words[i].del&&S.words[i].t).map(i=>S.words[i].t).join(' ').replace(/\s+([,.!?…:;])/g,'$1').trim();if(!t)return;
+    const n=(S.spk[p.sp]||{n:p.sp}).n,last=out[out.length-1];
+    if(last&&last.n===n){last.t+=' '+t;if(S.tr&&S.tr[pi])last.h=(last.h?last.h+' ':'')+S.tr[pi]}else out.push({n,t,h:S.tr&&S.tr[pi]?S.tr[pi]:''})});
+  return out}
+function title(){const n=spkName(),d=new Date();return 'Izjava'+(n?' – '+n:'')+' ('+d.getDate()+'. '+(d.getMonth()+1)+'. '+d.getFullYear()+'.)'}
+function plain(){const b=blocks(),hasH=b.some(x=>x.h);let s=title()+'\n\n'+b.map(x=>x.n+': '+x.t).join('\n\n');
+  if(hasH)s+='\n\n— Prijevod na hrvatski —\n\n'+b.map(x=>x.n+': '+(x.h||x.t)).join('\n\n');return s+'\n'}
+const CRC=(()=>{const t=new Uint32Array(256);for(let n=0;n<256;n++){let c=n;for(let k=0;k<8;k++)c=c&1?0xEDB88320^(c>>>1):c>>>1;t[n]=c>>>0}return d=>{let c=0xFFFFFFFF;for(let i=0;i<d.length;i++)c=t[(c^d[i])&255]^(c>>>8);return (c^0xFFFFFFFF)>>>0}})();
+function zip(files){const enc=new TextEncoder(),parts=[],cen=[];let off=0;
+  for(const [name,str] of files){const nm=enc.encode(name),d=enc.encode(str),crc=CRC(d);
+    const h=new DataView(new ArrayBuffer(30));h.setUint32(0,0x04034b50,true);h.setUint16(4,20,true);h.setUint16(6,0x0800,true);h.setUint16(8,0,true);h.setUint16(10,0,true);h.setUint16(12,0x21,true);h.setUint32(14,crc,true);h.setUint32(18,d.length,true);h.setUint32(22,d.length,true);h.setUint16(26,nm.length,true);h.setUint16(28,0,true);
+    parts.push(h.buffer,nm,d);
+    const c=new DataView(new ArrayBuffer(46));c.setUint32(0,0x02014b50,true);c.setUint16(4,20,true);c.setUint16(6,20,true);c.setUint16(8,0x0800,true);c.setUint16(10,0,true);c.setUint16(12,0,true);c.setUint16(14,0x21,true);c.setUint32(16,crc,true);c.setUint32(20,d.length,true);c.setUint32(24,d.length,true);c.setUint16(28,nm.length,true);c.setUint32(42,off,true);
+    cen.push(c.buffer,nm);off+=30+nm.length+d.length}
+  const cs=cen.reduce((a,b)=>a+(b.byteLength||b.length),0),e=new DataView(new ArrayBuffer(22));e.setUint32(0,0x06054b50,true);e.setUint16(8,files.length,true);e.setUint16(10,files.length,true);e.setUint32(12,cs,true);e.setUint32(16,off,true);
+  return new Blob([...parts,...cen,e.buffer],{type:'application/vnd.openxmlformats-officedocument.wordprocessingml.document'})}
+function docx(){
+  const x=s=>String(s).replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;');
+  const run=(t,o='')=>`<w:r><w:rPr><w:rFonts w:ascii="Calibri" w:hAnsi="Calibri" w:cs="Calibri"/>${o}</w:rPr><w:t xml:space="preserve">${x(t)}</w:t></w:r>`;
+  const para=(r,after=200)=>`<w:p><w:pPr><w:spacing w:after="${after}" w:line="300" w:lineRule="auto"/></w:pPr>${r}</w:p>`;
+  const b=blocks(),hasH=b.some(y=>y.h);
+  let body=para(run(title(),'<w:b/><w:sz w:val="32"/>'),300)+b.map(y=>para(run(y.n+': ','<w:b/><w:sz w:val="24"/>')+run(y.t,'<w:sz w:val="24"/>'))).join('');
+  if(hasH)body+=para(run('Prijevod na hrvatski','<w:b/><w:sz w:val="28"/>'),200)+b.map(y=>para(run(y.n+': ','<w:b/><w:sz w:val="24"/>')+run(y.h||y.t,'<w:sz w:val="24"/>'))).join('');
+  return zip([
+    ['[Content_Types].xml','<?xml version="1.0" encoding="UTF-8" standalone="yes"?><Types xmlns="http://schemas.openxmlformats.org/package/2006/content-types"><Default Extension="rels" ContentType="application/vnd.openxmlformats-package.relationships+xml"/><Default Extension="xml" ContentType="application/xml"/><Override PartName="/word/document.xml" ContentType="application/vnd.openxmlformats-officedocument.wordprocessingml.document.main+xml"/></Types>'],
+    ['_rels/.rels','<?xml version="1.0" encoding="UTF-8" standalone="yes"?><Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships"><Relationship Id="rId1" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/officeDocument" Target="word/document.xml"/></Relationships>'],
+    ['word/document.xml','<?xml version="1.0" encoding="UTF-8" standalone="yes"?><w:document xmlns:w="http://schemas.openxmlformats.org/wordprocessingml/2006/main"><w:body>'+body+'<w:sectPr><w:pgSz w:w="11906" w:h="16838"/><w:pgMar w:top="1417" w:right="1417" w:bottom="1417" w:left="1417" w:header="708" w:footer="708" w:gutter="0"/></w:sectPr></w:body></w:document>']])}
+$('bTxt').onclick=()=>open('ovTxt');$('tX').onclick=()=>close('ovTxt');
+$('tTxt').onclick=()=>{dl(new Blob([plain()],{type:'text/plain;charset=utf-8'}),fname('txt'))};
+$('tDocx').onclick=()=>{dl(docx(),fname('docx'))};
+$('tCopy').onclick=async()=>{try{await navigator.clipboard.writeText(plain());toast('Tekst kopiran')}catch(e){toast('Kopiranje nije dopušteno u ovom pregledniku')}};
+window.izjaveDocs=()=>({txt:plain(),docx:docx()});
 
 // ---------- izvoz ----------
 let rec,chunks=[],expBlob=null,mime='';
