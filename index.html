@@ -105,7 +105,7 @@ header h1 b{color:var(--acc)}
       <button id="oCap" class="on">Titlovi</button>
       <select id="oFmt" aria-label="Format"><option value="9x16">9:16 Reels / TikTok</option><option value="4x5">4:5 objava</option><option value="1x1">1:1</option><option value="16x9">16:9 portal</option><option value="orig">Original</option></select>
       <select id="oGrad" aria-label="Tamniji donji dio"><option value="black">Donji dio: crni</option><option value="gold">Donji dio: zagasito žuti</option><option value="off">Donji dio: bez</option></select>
-      <select id="oCapL" class="hide" aria-label="Jezik titlova"><option value="orig">Titlovi: original</option><option value="hr">Titlovi: hrvatski</option></select>
+      <select id="oCapL" class="hide" aria-label="Jezik titlova"><option value="orig">Tekst i titlovi: engleski</option><option value="hr">Tekst i titlovi: hrvatski</option></select>
     </div>
     <div id="grip" role="separator" aria-label="Povuci za veličinu videa i transkripta" title="Povuci gore ili dolje"><i></i></div>
   </div>
@@ -264,7 +264,7 @@ $('keyWarn').classList.toggle('hide',!!cfg.key);
 // ---------- stanje ----------
 const S={file:null,words:[],spk:{},lang:'hr-HR',tr:null,opts:{tr:'zoom',sil:true,enh:true,cap:true,fmt:'9x16',capL:'orig',grad:'black'},sel:null};
 const pkey=()=>S.file?'izjave:p:'+S.file.name+':'+S.file.size:'';
-function saveProj(){if(!S.file)return;try{localStorage.setItem(pkey(),JSON.stringify({words:S.words,spk:S.spk,lang:S.lang,tr:S.tr,opts:S.opts}))}catch(e){}}
+function saveProj(){if(!S.file)return;try{localStorage.setItem(pkey(),JSON.stringify({words:S.words,spk:S.spk,lang:S.lang,tu:S.tu,opts:S.opts}))}catch(e){}}
 const hist=[];function snap(){hist.push(JSON.stringify(S.words));if(hist.length>60)hist.shift()}
 
 // ---------- upload ----------
@@ -284,7 +284,7 @@ async function loadFile(f){
   await new Promise((r,j)=>{V.onloadedmetadata=r;V.onerror=()=>j(Error('Preglednik ne može otvoriti ovaj video.'))}).catch(e=>{prog('Greška',0,e.message);throw e});
   S.dur=V.duration;S.vw=V.videoWidth;S.vh=V.videoHeight;
   let saved=null;try{saved=JSON.parse(localStorage.getItem(pkey())||'null')}catch(e){}
-  if(saved&&saved.words&&saved.words.length){Object.assign(S,{words:saved.words,spk:saved.spk,lang:saved.lang,tr:saved.tr||null});Object.assign(S.opts,saved.opts||{});if(S.opts.fmt==='orig')S.opts.fmt='9x16';toast('Vraćen ranije uređeni transkript');enterEditor();return}
+  if(saved&&saved.words&&saved.words.length){Object.assign(S,{words:saved.words,spk:saved.spk,lang:saved.lang,tu:saved.tu||null});Object.assign(S.opts,saved.opts||{});if(S.opts.fmt==='orig')S.opts.fmt='9x16';toast('Vraćen ranije uređeni transkript');enterEditor();return}
   if(!cfg.key){$('keyWarn').classList.remove('hide');prog('Nedostaje API ključ',0,'Upiši ključ u Postavkama pa ponovno odaberi video.');return}
   try{
     prog('Izdvajam zvuk…',.08);
@@ -381,7 +381,7 @@ function setWords(ws){
   const tot={};S.words.forEach(w=>tot[w.sp]=(tot[w.sp]||0)+(w.e-w.s));
   const ids=Object.keys(tot).sort((a,b)=>tot[b]-tot[a]);
   S.spk={};ids.forEach((id,i)=>S.spk[id]={n:ids.length>1&&i===ids.length-1?'Novinar':(ids.length>1?'Govornik '+(i+1):'Govornik'),col:COLORS[i%8],q:0});
-  S.tr=null;hist.length=0;
+  S.tu=null;hist.length=0;
   const n=applyDict(false);if(n)toast('Rječnik ispravio '+n+' riječi');
   saveProj();
 }
@@ -405,7 +405,7 @@ function applyDict(render=true){
 }
 function learn(txt){
   const D=dictTokens();const add=[];
-  txt.split(/\s+/).forEach(t=>{t=t.replace(/[^\p{L}\p{N}'’-]/gu,'');if(t.length>=3&&/^\p{Lu}/u.test(t)&&!D.has(norm(t)))add.push(t)});
+  let st=true;txt.split(/\s+/).forEach(raw=>{const t=raw.replace(/[^\p{L}\p{N}'’-]/gu,'');if(!st&&t.length>=3&&/^\p{Lu}/u.test(t)&&!D.has(norm(t))&&!add.includes(t))add.push(t);st=/[.!?…:]$/.test(raw)||!t&&st});
   if(add.length){cfg.dict=(cfg.dict.trim()?cfg.dict.trim()+'\n':'')+add.join('\n');saveCfg();toast('Dodano u rječnik: '+add.join(', '))}
 }
 const FILL=new Set(['ovaj','ovoga','znači','znaci','ono','e','ee','eee','eeee','eh','ehm','hm','hmm','mhm','mm','mmm','aa','aaa','ah','um','uh','uhm','erm','er']);
@@ -433,7 +433,7 @@ function build(){
   if(cur){const nx=W[p+1];cur.e=nx?Math.max(endAt(p),Math.min(W[p].e+.7,nx.s)):Math.min(S.dur,W[p].e+.7);cur.last=1;out.push(cur)}
   out.forEach(r=>{if(r.e<=r.s)r.e=r.s+.05});
   R=out;TOT=R.reduce((a,r)=>a+r.e-r.s,0);
-  R.forEach(r=>{if(r.m)r.txt=r.w.map(i=>W[i].t).filter(Boolean).join(' ')});
+  R.forEach(r=>{if(!r.m)return;if(hrMode()){const us=[...new Set(r.w.map(unitOf))].filter(k=>k>=0);r.txt=us.map(k=>S.tu[k].hr).filter(Boolean).join(' ')}else r.txt=r.w.map(i=>W[i].t).filter(Boolean).join(' ')});
   buildCaps();
 }
 function buildCaps(){
@@ -445,15 +445,22 @@ function buildCaps(){
       c.i.push(i);c.len+=w.t.length+1;c.e=w.e;
       if(/[.!?…]$/.test(w.t)){CH.push(c);c=null}});
     if(c)CH.push(c)});
-  if(S.opts.capL==='hr'&&S.tr){
+  if(hrMode()){
     const HC=[];
-    paras().forEach((pp,pi)=>{const t=S.tr[pi];if(!t)return;const kept=pp.idx.filter(i=>!W[i].del&&!W[i].m);if(!kept.length)return;
+    S.tu.forEach(u=>{const t=u.hr;if(!t)return;const kept=unitWords(u).filter(i=>!W[i].del&&!W[i].m);if(!kept.length)return;
       const toks=t.split(/\s+/).filter(Boolean),n=toks.length;const times=kept.map(i=>[W[i].s,W[i].e]);
       const tt=k=>{const pos=k/n*kept.length,j=Math.min(kept.length-1,Math.floor(pos));return times[j][0]+(times[j][1]-times[j][0])*(pos-j)};
       for(let k=0;k<n;k+=5){HC.push({tx:toks.slice(k,k+5).join(' '),s:tt(k),e:k+5>=n?times[times.length-1][1]:tt(k+5)})}});
     CH=HC;
   }
 }
+// hrvatski način: prijevod po rečenicama (jedinicama) koje znaju svoje engleske riječi i vrijeme
+const hrMode=()=>!!(S.tu&&S.tu.length&&S.opts.capL==='hr');
+function makeUnits(){const W=S.words,U=[];let u=null;
+  W.forEach((w,i)=>{if(!u||W[i-1].sp!==w.sp||w.s-W[i-1].e>1.2||u.b-u.a>=14&&/[,;:]$/.test(W[i-1].t)||u.b-u.a>=22){u={a:i,b:i,hr:''};U.push(u)}else u.b=i;if(/[.!?…]$/.test(w.t))u=null});
+  return U}
+const unitWords=u=>{const o=[];for(let i=u.a;i<=u.b;i++)o.push(i);return o};
+const unitOf=i=>S.tu?S.tu.findIndex(u=>i>=u.a&&i<=u.b):-1;
 const outAt=(ri,t)=>{let o=0;for(let k=0;k<ri;k++)o+=R[k].e-R[k].s;return o+Math.max(0,Math.min(t,R[ri].e)-R[ri].s)};
 
 // ---------- zvuk ----------
@@ -606,7 +613,7 @@ function enterEditor(){
   if(!S.opts.grad)S.opts.grad='black';$('oGrad').value=S.opts.grad;$('oTr').value=S.opts.tr;$('oFmt').value=S.opts.fmt;$('oCapL').value=S.opts.capL;
   [['oSil','sil'],['oEnh','enh'],['oCap','cap']].forEach(([id,k])=>$(id).classList.toggle('on',!!S.opts[k]));
   const en=/^en/.test(S.lang)||(!S.lang&&S.words.filter(w=>/^(the|and|is|we|i|to|it|you)$/i.test(bare(w.t))).length>S.words.length*.06);
-  $('bTr').classList.toggle('hide',!en);$('oCapL').classList.toggle('hide',!S.tr);
+  $('bTr').classList.toggle('hide',!en);$('oCapL').classList.toggle('hide',!S.tu);
   build();sizeCanvas();renderSpk();renderTx();
   seekTo(R[0]?R[0].s:0).then(()=>{P.i=0;P.fz=false;P.fs=performance.now()-1000;draw()});
   $('tm').textContent='0:00 / '+fmt(TOT);
@@ -621,28 +628,47 @@ let nameId=null;
 $('nX').onclick=()=>close('ovName');
 $('nOk').onclick=()=>{const v=$('nTxt').value.trim();if(v&&nameId){S.spk[nameId].n=v;learn(v);renderSpk();renderTx();saveProj()}close('ovName')};
 function renderTx(){
-  const sel=S.sel?[Math.min(S.sel.a,S.sel.b),Math.max(S.sel.a,S.sel.b)]:null;
+  if(hrMode())return renderHr();
+  const sel=S.sel&&!S.sel.u?[Math.min(S.sel.a,S.sel.b),Math.max(S.sel.a,S.sel.b)]:null;
   $('paras').innerHTML=paras().map((p,pi)=>{const s=S.spk[p.sp]||{n:p.sp,col:'#888'};
     return `<div class="para"><h4><i style="background:${s.col}"></i>${esc(s.n)} · ${fmt(S.words[p.idx[0]].s)}</h4><div class="ptx">${p.idx.map(i=>{const w=S.words[i];if(!w.t)return'';
       const c='w'+(w.del?(w.del===2?' f':' d'):'')+(w.m?' m':'')+(w.lo?' lo':'')+(sel&&i>=sel[0]&&i<=sel[1]?' s':'');
-      return `<span class="${c}" data-i="${i}">${esc(w.t)}</span> `}).join('')}</div>${S.tr&&S.tr[pi]?`<div class="trl">${esc(S.tr[pi])}</div>`:''}</div>`}).join('');
+      return `<span class="${c}" data-i="${i}">${esc(w.t)}</span> `}).join('')}</div></div>`}).join('');
   lastCur=-1;
 }
-$('paras').onclick=e=>{const el=e.target.closest('.w');if(!el)return;const i=+el.dataset.i;
+function renderHr(){
+  const W=S.words,sel=S.sel&&S.sel.u?[Math.min(S.sel.a,S.sel.b),Math.max(S.sel.a,S.sel.b)]:null;
+  $('paras').innerHTML=paras().map(p=>{const s=S.spk[p.sp]||{n:p.sp,col:'#888'};
+    const us=S.tu.map((u,k)=>[u,k]).filter(([u])=>u.a>=p.idx[0]&&u.a<=p.idx[p.idx.length-1]);if(!us.length)return'';
+    return `<div class="para"><h4><i style="background:${s.col}"></i>${esc(s.n)} · ${fmt(W[p.idx[0]].s)}</h4><div class="ptx">${us.map(([u,k])=>{const ix=unitWords(u);
+      const c='w u'+(ix.every(i=>W[i].del)?' d':'')+(ix.every(i=>W[i].m)?' m':'')+(sel&&k>=sel[0]&&k<=sel[1]?' s':'');
+      return `<span class="${c}" data-u="${k}">${esc(u.hr||'…')}</span> `}).join('')}</div><div class="trl">${esc(us.map(([u])=>unitWords(u).map(i=>W[i].t).join(' ')).join(' '))}</div></div>`}).join('');
+  lastCur=-1;
+}
+$('paras').onclick=e=>{const uel=e.target.closest('.w[data-u]');
+  if(uel){const k=+uel.dataset.u;
+    if(!S.sel||!S.sel.u)S.sel={u:1,a:k,b:k};else if(S.sel.a===k&&S.sel.b===k)S.sel=null;else S.sel.b=k;
+    if(S.sel&&!P.on){const i=S.tu[k].a;seekTo(Math.max(0,S.words[i].s)).then(()=>{build();const r=R.findIndex(r=>r.w.includes(i));P.i=r<0?0:r;P.fz=false;P.fs=performance.now()-1000;draw()})}
+    showSel();renderTx();return}
+  const el=e.target.closest('.w');if(!el)return;const i=+el.dataset.i;if(S.sel&&S.sel.u)S.sel=null;
   if(!S.sel)S.sel={a:i,b:i};else if(S.sel.a===i&&S.sel.b===i)S.sel=null;else S.sel.b=i;
   if(S.sel&&!P.on){const w=S.words[i];seekTo(Math.max(0,w.s)).then(()=>{build();const k=R.findIndex(r=>r.w.includes(i));P.i=k<0?0:k;P.fz=false;P.fs=performance.now()-1000;draw()})}
   showSel();renderTx()};
-function selIdx(){const a=Math.min(S.sel.a,S.sel.b),b=Math.max(S.sel.a,S.sel.b);const o=[];for(let i=a;i<=b;i++)o.push(i);return o}
+function selU(){const a=Math.min(S.sel.a,S.sel.b),b=Math.max(S.sel.a,S.sel.b);const o=[];for(let k=a;k<=b;k++)o.push(k);return o}
+function selIdx(){if(S.sel.u)return selU().flatMap(k=>unitWords(S.tu[k]));const a=Math.min(S.sel.a,S.sel.b),b=Math.max(S.sel.a,S.sel.b);const o=[];for(let i=a;i<=b;i++)o.push(i);return o}
 function showSel(){const on=!!S.sel;$('selBar').classList.toggle('hide',!on);$('mainBar').classList.toggle('hide',on);
-  if(on){const ix=selIdx();const d=S.words[ix[ix.length-1]].e-S.words[ix[0]].s;$('selInfo').textContent='Odabrano: '+ix.length+' riječi · '+d.toFixed(1)+' s';$('sMute').textContent=ix.every(i=>S.words[i].m)?'Makni karticu':'Kartica'}}
+  if(on){const ix=selIdx();const d=S.words[ix[ix.length-1]].e-S.words[ix[0]].s;$('selInfo').textContent='Odabrano: '+(S.sel.u?selU().length+(selU().length===1?' rečenica':' rečenice'):ix.length+' riječi')+' · '+d.toFixed(1)+' s';$('sMute').textContent=ix.every(i=>S.words[i].m)?'Makni karticu':'Kartica'}}
 function changed(){build();renderTx();saveProj();if(!P.on){P.fz=false;draw()}$('tm').textContent='0:00 / '+fmt(TOT)}
 $('sX').onclick=()=>{S.sel=null;showSel();renderTx()};
 $('sCut').onclick=()=>{snap();selIdx().forEach(i=>S.words[i].del=1);S.sel=null;showSel();changed()};
 $('sKeep').onclick=()=>{snap();selIdx().forEach(i=>{S.words[i].del=0});S.sel=null;showSel();changed()};
 $('sMute').onclick=()=>{snap();const ix=selIdx(),all=ix.every(i=>S.words[i].m);ix.forEach(i=>S.words[i].m=all?0:1);S.sel=null;showSel();changed()};
-$('sEdit').onclick=()=>{$('eTxt').value=selIdx().map(i=>S.words[i].t).filter(Boolean).join(' ');open('ovEdit');setTimeout(()=>$('eTxt').focus(),50)};
+$('sEdit').onclick=()=>{$('eTxt').value=S.sel.u?selU().map(k=>S.tu[k].hr).join('\n'):selIdx().map(i=>S.words[i].t).filter(Boolean).join(' ');open('ovEdit');setTimeout(()=>$('eTxt').focus(),50)};
 $('eX').onclick=()=>close('ovEdit');
-$('eOk').onclick=()=>{snap();const ix=selIdx(),toks=$('eTxt').value.trim().split(/\s+/).filter(Boolean);
+$('eOk').onclick=()=>{if(S.sel&&S.sel.u){const ks=selU(),ls=$('eTxt').value.split('\n').map(x=>x.trim());
+    if(ks.length===1)S.tu[ks[0]].hr=ls.filter(Boolean).join(' ');else ks.forEach((k,j)=>S.tu[k].hr=j<ks.length-1?(ls[j]||''):ls.slice(j).filter(Boolean).join(' '));
+    learn($('eTxt').value);close('ovEdit');S.sel=null;showSel();changed();return}
+  snap();const ix=selIdx(),toks=$('eTxt').value.trim().split(/\s+/).filter(Boolean);
   if(toks.length===ix.length)ix.forEach((i,k)=>S.words[i].t=toks[k]);
   else{const per=Math.max(1,Math.ceil(toks.length/ix.length));ix.forEach((i,k)=>S.words[i].t=toks.slice(k*per,(k+1)*per).join(' '));if(toks.length<ix.length)ix.slice(toks.length).forEach(i=>S.words[i].t='')}
   ix.forEach(i=>S.words[i].lo=0);learn($('eTxt').value);close('ovEdit');S.sel=null;showSel();changed()};
@@ -657,14 +683,14 @@ optT('oSil','sil');optT('oEnh','enh');optT('oCap','cap');
 $('oGrad').onchange=e=>{S.opts.grad=e.target.value;saveProj();P.fz=false;draw()};
 $('oTr').onchange=e=>{S.opts.tr=e.target.value;saveProj();draw()};
 $('oFmt').onchange=e=>{S.opts.fmt=e.target.value;sizeCanvas();P.fz=false;saveProj();draw()};
-$('oCapL').onchange=e=>{S.opts.capL=e.target.value;build();saveProj();draw()};
+$('oCapL').onchange=e=>{S.opts.capL=e.target.value;S.sel=null;showSel();build();renderTx();saveProj();draw()};
 
 // ---------- prijevod ----------
 $('bTr').onclick=async()=>{
-  const ps=paras().map(p=>p.idx.map(i=>S.words[i].t).filter(Boolean).join(' '));
+  const U=makeUnits(),ps=U.map(u=>unitWords(u).map(i=>S.words[i].t).filter(Boolean).join(' '));
   $('bTr').disabled=true;$('bTr').textContent='Prevodim…';
-  try{const j=await flash('Prevedi sljedeće odlomke izjave sportaša s engleskog na prirodan hrvatski jezik kakav se koristi na sportskim portalima. Zadrži smisao i ton, ne dodaj ništa. Imena ostavi kako jesu. Vrati JSON {"hr":["…"]} s točno '+ps.length+' prijevoda, istim redom.\n\n'+JSON.stringify(ps));
-    S.tr=(j.hr||[]).map(String);S.opts.capL='hr';$('oCapL').value='hr';$('oCapL').classList.remove('hide');build();renderTx();saveProj();draw();toast('Prevedeno – titlovi su sada na hrvatskom')}
+  try{const j=await flash('Prevedi sljedeće dijelove izjave sportaša s engleskog na prirodan hrvatski jezik kakav se koristi na sportskim portalima. Svaki dio prevedi zasebno (dijelovi zajedno čine tekst, pa pazi na smisao), zadrži ton, ne dodaj ništa. Imena ostavi kako jesu. Vrati JSON {"hr":["…"]} s točno '+ps.length+' prijevoda, istim redom.\n\n'+JSON.stringify(ps));
+    const hr=(j.hr||[]).map(String);U.forEach((u,k)=>u.hr=hr[k]||'');S.tu=U;S.opts.capL='hr';S.sel=null;showSel();$('oCapL').value='hr';$('oCapL').classList.remove('hide');build();renderTx();saveProj();draw();toast('Prevedeno – uređuješ hrvatski tekst, a titlovi su na hrvatskom')}
   catch(e){toast('Prijevod nije uspio: '+e.message,5000)}
   $('bTr').disabled=false;$('bTr').textContent='Prevedi ponovno'};
 
@@ -673,7 +699,7 @@ async function makePosts(){
   $('posts').innerHTML='<p class="note">Pišem prijedloge…</p>';open('ovPost');
   const spk=Object.entries(S.spk).filter(([,s])=>!s.q).map(([,s])=>s.n).filter(n=>!/^Govornik|^Novinar/.test(n));
   const txt=S.words.filter(w=>!w.del&&!w.m&&w.t).map(w=>w.t).join(' ');
-  const tr=S.tr&&S.opts.capL==='hr'?S.tr.join(' '):'';
+  const tr=hrMode()?S.tu.filter(u=>unitWords(u).some(i=>!S.words[i].del&&!S.words[i].m)).map(u=>u.hr).join(' '):'';
   try{const j=await flash('Ti si urednik društvenih mreža hrvatskog sportskog portala Germanijak. Na temelju izjave ispod napiši 3 različita kratka teksta za objavu na Instagramu i Facebooku. Svaki tekst: 1–2 kratke rečenice na prirodnom hrvatskom, može sadržavati kratki citat u navodnicima, najviše jedan emoji, bez hashtagova, bez izmišljanja činjenica koje nisu u izjavi.'+(spk.length?' Govornik: '+spk.join(', ')+'.':'')+' Vrati JSON {"objave":["…","…","…"]}.\n\nIzjava:\n'+(tr||txt));
     const ps=(j.objave||[]).map(String);
     $('posts').innerHTML=ps.map((p,k)=>`<div class="post">${esc(p)}<br><button data-k="${k}">Kopiraj</button></div>`).join('')||'<p class="note">Nema prijedloga.</p>';
@@ -700,7 +726,8 @@ function fname(ext){const d=new Date(),n=spkName();return 'izjava'+(n?'-'+norm(n
 function blocks(){
   const out=[];paras().forEach((p,pi)=>{const t=p.idx.filter(i=>!S.words[i].del&&S.words[i].t).map(i=>S.words[i].t).join(' ').replace(/\s+([,.!?…:;])/g,'$1').trim();if(!t)return;
     const n=(S.spk[p.sp]||{n:p.sp}).n,last=out[out.length-1];
-    if(last&&last.n===n){last.t+=' '+t;if(S.tr&&S.tr[pi])last.h=(last.h?last.h+' ':'')+S.tr[pi]}else out.push({n,t,h:S.tr&&S.tr[pi]?S.tr[pi]:''})});
+    const h=S.tu?S.tu.filter(u=>u.a>=p.idx[0]&&u.a<=p.idx[p.idx.length-1]&&unitWords(u).some(i=>!S.words[i].del)).map(u=>u.hr).filter(Boolean).join(' '):'';
+    if(last&&last.n===n){last.t+=' '+t;if(h)last.h=(last.h?last.h+' ':'')+h}else out.push({n,t,h})});
   return out}
 function title(){const n=spkName(),d=new Date();return 'Izjava'+(n?' – '+n:'')+' ('+d.getDate()+'. '+(d.getMonth()+1)+'. '+d.getFullYear()+'.)'}
 function plain(){const b=blocks(),hasH=b.some(x=>x.h);let s=title()+'\n\n'+b.map(x=>x.n+': '+x.t).join('\n\n');
@@ -848,6 +875,7 @@ document.addEventListener('visibilitychange',()=>{if(document.hidden&&P.exp)toas
  g.addEventListener('pointerup',e=>{g.releasePointerCapture(e.pointerId);if(!mv){const cur=C.getBoundingClientRect().height/innerHeight*100;setH(cur>24?16:42)}});}
 // testni ulaz: window.izjaveTest(words) puni urednik bez API-ja
 window.izjaveTest=(ws)=>{setWords(ws);enterEditor()};
+window.izjaveTU=(hr)=>{const U=makeUnits();U.forEach((u,k)=>u.hr=hr[k]||'');S.tu=U;S.opts.capL='hr';enterEditor();return U.length};
 window.izjaveLoad=async(url)=>{const b=await (await fetch(url)).blob();S.file=new File([b],'test.mp4');V.src=URL.createObjectURL(b);await new Promise(r=>V.onloadedmetadata=r);S.dur=V.duration;S.vw=V.videoWidth;S.vh=V.videoHeight};
 }
 </script>
